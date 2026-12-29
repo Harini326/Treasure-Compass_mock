@@ -108,7 +108,7 @@
               <canvas id="game-canvas" tabindex="0" aria-label="Island map. Click or tap a clear spot to chart a course, or use the arrow keys or WASD.">
                 Your browser does not support the canvas needed to play this game.
               </canvas>
-              <div class="map-interaction-hint" id="map-interaction-hint" aria-live="polite">CLICK THE MAP TO CHART A COURSE</div>
+              <div class="map-interaction-hint" id="map-interaction-hint" aria-live="polite">COLLECT CLUES · CLICK TO MOVE</div>
               <div class="map-stamp" aria-hidden="true">UNCHARTED<br>WATERS</div>
               <div class="map-coordinates" aria-hidden="true">27° 18' N &nbsp; 82° 31' W</div>
             </div>
@@ -144,6 +144,7 @@
                     <output id="accuracy-value" for="accuracy-slider">80%</output>
                   </label>
                   <input id="accuracy-slider" class="accuracy-slider" type="range" min="30" max="100" step="10" value="80" aria-label="Compass accuracy">
+                  <span class="clue-progress" id="clue-progress">ANCIENT CLUES 0 / 3</span>
                 </div>
               </div>
 
@@ -213,7 +214,8 @@
             <li><span>01</span><p>Follow the compass needle. It always points toward the hidden treasure.</p></li>
             <li><span>02</span><p>Move with <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>, the arrow keys, or on-screen controls. Click or tap a clear spot on the map to chart a route.</p></li>
             <li><span>03</span><p>Adjust compass accuracy to trade a steady bearing for a tougher search. Watch the signal grow stronger as you get closer.</p></li>
-            <li><span>04</span><p>Wind around the trees, rocks, and ruins. Find the treasure to finish your search.</p></li>
+            <li><span>04</span><p>Collect the glowing ancient clues to sharpen your bearing and reveal a smaller treasure search area.</p></li>
+            <li><span>05</span><p>Wind around the trees, rocks, and ruins. Find the treasure to finish your search.</p></li>
           </ul>
         </div>
 

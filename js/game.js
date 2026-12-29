@@ -27,6 +27,7 @@
   const signalLevel = document.querySelector("#signal-level");
   const accuracySlider = document.querySelector("#accuracy-slider");
   const accuracyValue = document.querySelector("#accuracy-value");
+  const clueProgress = document.querySelector("#clue-progress");
   const navigationHint = document.querySelector("#map-interaction-hint");
   const resetButton = document.querySelector("#reset-button");
 
@@ -42,6 +43,13 @@
   ];
   const BEARING_LABELS = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
   const CLUE_DIRECTIONS = ["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"];
+  const PRECISE_BEARING_LABELS = ["N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW"];
+  const PRECISE_CLUE_DIRECTIONS = [
+    "north", "north-north-east", "north-east", "east-north-east",
+    "east", "east-south-east", "south-east", "south-south-east",
+    "south", "south-south-west", "south-west", "west-south-west",
+    "west", "west-north-west", "north-west", "north-north-west",
+  ];
   const ISLAND = { x: 480, y: 292, radiusX: 407, radiusY: 228 };
   const PLAYER_RADIUS = 12;
   const SPEED = 178;
@@ -88,6 +96,11 @@
     { x: 515, y: 198, radius: 10, type: "cache" },
     { x: 693, y: 286, radius: 9, type: "cache" },
   ];
+  const clues = [
+    { x: 370, y: 319, radius: 9, collected: false },
+    { x: 579, y: 307, radius: 9, collected: false },
+    { x: 635, y: 330, radius: 9, collected: false },
+  ];
 
   let treasure = { x: 700, y: 315 };
   let found = false;
@@ -97,6 +110,9 @@
   let selectedLevel = 0;
   let soundEnabled = true;
   let audioContext = null;
+  let cluesFound = 0;
+  let clueMessage = "";
+  let clueNoticeUntil = 0;
   let mousePath = [];
   let mouseDestination = null;
 
@@ -218,10 +234,148 @@
     return simplified;
   }
 
-  function clearMouseCourse(message = "CLICK THE MAP TO CHART A COURSE") {
+  function defaultNavigationHint() {
+    return cluesFound < clues.length
+      ? "COLLECT CLUES · CLICK TO MOVE"
+      : "FOLLOW THE COMPASS · CLICK TO MOVE";
+  }
+
+  function clearMouseCourse(message = defaultNavigationHint()) {
     mousePath = [];
     mouseDestination = null;
     navigationHint.textContent = message;
+  }
+
+  function effectiveCompassAccuracy() {
+    return Math.min(1, compassAccuracy + cluesFound * 0.1);
+  }
+
+  function updateClueHud() {
+    const effectiveAccuracy = Math.round(effectiveCompassAccuracy() * 100);
+    accuracyValue.textContent = `${effectiveAccuracy}%`;
+    accuracySlider.setAttribute(
+      "aria-valuetext",
+      `${accuracySlider.value}% selected, ${effectiveAccuracy}% effective`,
+    );
+    clueProgress.textContent = `ANCIENT CLUES ${cluesFound} / ${clues.length}`;
+  }
+
+  function getSearchEstimate() {
+    if (cluesFound === 0) return null;
+    const offsets = [0, 52, 25, 7];
+    const radii = [0, 100, 56, 27];
+    const towardCenter = Math.atan2(ISLAND.y - treasure.y, ISLAND.x - treasure.x) + 0.32;
+    return {
+      x: Math.max(12, Math.min(WORLD.width - 12, treasure.x + Math.cos(towardCenter) * offsets[cluesFound])),
+      y: Math.max(12, Math.min(WORLD.height - 12, treasure.y + Math.sin(towardCenter) * offsets[cluesFound])),
+      radius: radii[cluesFound],
+    };
+  }
+
+  function drawTreasureSearchArea(time) {
+    const estimate = getSearchEstimate();
+    if (!estimate || found) return;
+    const pulse = reducedMotion ? 0 : Math.sin(time * 0.0025) * 2;
+    context.save();
+    context.globalAlpha = 0.72;
+    const area = context.createRadialGradient(estimate.x, estimate.y, 2, estimate.x, estimate.y, estimate.radius + pulse);
+    area.addColorStop(0, "rgb(238 196 108 / 20%)");
+    area.addColorStop(0.75, "rgb(238 196 108 / 10%)");
+    area.addColorStop(1, "rgb(238 196 108 / 0%)");
+    context.fillStyle = area;
+    context.beginPath();
+    context.arc(estimate.x, estimate.y, estimate.radius + pulse, 0, Math.PI * 2);
+    context.fill();
+
+    context.strokeStyle = "rgb(185 112 63 / 78%)";
+    context.lineWidth = 1.4;
+    context.setLineDash([5, 5]);
+    context.lineDashOffset = reducedMotion ? 0 : -time * 0.009;
+    context.beginPath();
+    context.arc(estimate.x, estimate.y, estimate.radius + pulse, 0, Math.PI * 2);
+    context.stroke();
+    context.setLineDash([]);
+    context.strokeStyle = "rgb(255 244 211 / 82%)";
+    context.lineWidth = 1;
+    for (let tick = 0; tick < 4; tick += 1) {
+      const angle = tick * Math.PI / 2;
+      const innerRadius = estimate.radius - 5;
+      const outerRadius = estimate.radius + 4;
+      context.beginPath();
+      context.moveTo(estimate.x + Math.cos(angle) * innerRadius, estimate.y + Math.sin(angle) * innerRadius);
+      context.lineTo(estimate.x + Math.cos(angle) * outerRadius, estimate.y + Math.sin(angle) * outerRadius);
+      context.stroke();
+    }
+    context.restore();
+  }
+
+  function drawClue(clue, time) {
+    const bob = reducedMotion ? 0 : Math.sin(time * 0.002 + clue.x) * 1.3;
+    const pulse = reducedMotion ? 0 : Math.sin(time * 0.003 + clue.y) * 2;
+    context.save();
+    context.translate(clue.x, clue.y + bob);
+
+    const glow = context.createRadialGradient(0, 0, 1, 0, 0, 24 + pulse);
+    glow.addColorStop(0, "rgb(255 233 163 / 43%)");
+    glow.addColorStop(1, "rgb(255 233 163 / 0%)");
+    context.fillStyle = glow;
+    context.beginPath();
+    context.arc(0, 0, 24 + pulse, 0, Math.PI * 2);
+    context.fill();
+
+    context.rotate(-0.14);
+    context.fillStyle = "rgb(58 53 39 / 22%)";
+    context.beginPath();
+    context.ellipse(1, 8, 11, 4, 0, 0, Math.PI * 2);
+    context.fill();
+    context.fillStyle = "#ad8750";
+    context.beginPath();
+    context.roundRect(-8, -8, 16, 17, 3);
+    context.fill();
+    context.fillStyle = "#efe0b8";
+    context.beginPath();
+    context.roundRect(-6, -7, 12, 14, 2);
+    context.fill();
+    context.strokeStyle = "#9d7442";
+    context.lineWidth = 0.8;
+    context.beginPath();
+    context.moveTo(-3.5, -3);
+    context.lineTo(3.5, -3);
+    context.moveTo(-3.5, 0);
+    context.lineTo(3.5, 0);
+    context.moveTo(-3.5, 3);
+    context.lineTo(1, 3);
+    context.stroke();
+    context.fillStyle = "#bd6a42";
+    context.beginPath();
+    context.arc(0, 5.5, 1.7, 0, Math.PI * 2);
+    context.fill();
+
+    context.restore();
+  }
+
+  function collectNearbyClues(time) {
+    let collected = false;
+    clues.forEach((clue) => {
+      if (clue.collected || Math.hypot(player.x - clue.x, player.y - clue.y) > PLAYER_RADIUS + clue.radius + 3) return;
+      clue.collected = true;
+      cluesFound += 1;
+      collected = true;
+    });
+    if (!collected) return false;
+
+    const messages = [
+      "First clue found. Your bearing sharpens and a search area appears.",
+      "Second clue found. The compass steadies and the search area narrows.",
+      "Final clue found. Your bearing is clear and the search area is small.",
+    ];
+    clueMessage = messages[cluesFound - 1];
+    clueNoticeUntil = time + 2800;
+    updateClueHud();
+    navigationHint.textContent = `CLUE FOUND · ${cluesFound} OF ${clues.length}`;
+    playTone(720 + cluesFound * 90, 0.18);
+    updateReadout(time);
+    return true;
   }
 
   function setMouseCourse(x, y) {
@@ -290,7 +444,8 @@
           distance >= minDistance &&
           distance <= maxDistance &&
           isOnIsland(x, y, 30) &&
-          obstacles.every((obstacle) => Math.hypot(x - obstacle.x, y - obstacle.y) >= obstacle.radius + 34)
+          obstacles.every((obstacle) => Math.hypot(x - obstacle.x, y - obstacle.y) >= obstacle.radius + 34) &&
+          clues.every((clue) => Math.hypot(x - clue.x, y - clue.y) >= clue.radius + PLAYER_RADIUS + 48)
         ) {
           candidates.push({ x, y });
         }
@@ -312,9 +467,16 @@
     player.stepPhase = 0;
     player.moving = false;
     found = false;
+    cluesFound = 0;
+    clueMessage = "";
+    clueNoticeUntil = 0;
+    clues.forEach((clue) => {
+      clue.collected = false;
+    });
     keys.clear();
     clearMouseCourse();
     placeTreasure();
+    updateClueHud();
     statusText.textContent = "Find your bearings, explorer.";
     resetButton.innerHTML = '<span aria-hidden="true">↻</span> Start a new search';
     levelIndicator.textContent = `${levels[selectedLevel].name.toUpperCase()} · EXPEDITION IN PROGRESS`;
@@ -997,7 +1159,9 @@
     drawOcean(time);
     drawIsland();
     drawMouseCourse(time);
+    drawTreasureSearchArea(time);
     const foreground = obstacles.map((obstacle) => ({ ...obstacle }));
+    clues.filter((clue) => !clue.collected).forEach((clue) => foreground.push({ ...clue, type: "clue" }));
     if (found) foreground.push({ ...treasure, type: "treasure" });
     foreground.push({ x: player.x, y: player.y, type: "player" });
     foreground.sort((first, second) => first.y - second.y);
@@ -1006,6 +1170,7 @@
       else if (object.type === "rock") drawRock(object.x, object.y, object.radius);
       else if (object.type === "ruins") drawRuins(object.x, object.y, object.radius);
       else if (object.type === "cache") drawRelicChest(object.x, object.y, object.radius);
+      else if (object.type === "clue") drawClue(object, time);
       else if (object.type === "treasure") drawTreasure(time);
       else drawPlayer(time);
     });
@@ -1297,25 +1462,36 @@
     const dx = treasure.x - player.x;
     const dy = treasure.y - player.y;
     const distance = Math.hypot(dx, dy);
-    const level = distance < 48 ? 4 : distance < 105 ? 3 : distance < 180 ? 2 : distance < 280 ? 1 : 0;
+    const accuracy = effectiveCompassAccuracy();
+    const level = distance < 48 + cluesFound * 12
+      ? 4
+      : distance < 105 + cluesFound * 20
+        ? 3
+        : distance < 180 + cluesFound * 30
+          ? 2
+          : distance < 280 + cluesFound * 35
+            ? 1
+            : 0;
     const trueDirection = (Math.atan2(dx, -dy) * (180 / Math.PI) + 360) % 360;
     const deviation = reducedMotion
       ? 0
-      : Math.sin(time * 0.0012 + distance * 0.017) * (1 - compassAccuracy) * 24;
+      : Math.sin(time * 0.0012 + distance * 0.017) * (1 - accuracy) * 24;
     const direction = (trueDirection + deviation + 360) % 360;
     const bearing = Math.round(direction) % 360;
-    const directionIndex = Math.round(bearing / 45) % BEARING_LABELS.length;
-    const distanceStep = 1 + Math.round((1 - compassAccuracy) * 14);
+    const directionLabels = cluesFound > 0 ? PRECISE_BEARING_LABELS : BEARING_LABELS;
+    const directionClues = cluesFound > 0 ? PRECISE_CLUE_DIRECTIONS : CLUE_DIRECTIONS;
+    const directionIndex = Math.round(bearing / (360 / directionLabels.length)) % directionLabels.length;
+    const distanceStep = 1 + Math.round((1 - accuracy) * 14);
     const indicatedDistance = Math.round(distance / 4 / distanceStep) * distanceStep;
 
     compassNeedle.style.transform = `rotate(${direction}deg)`;
-    bearingText.textContent = `${BEARING_LABELS[directionIndex]} · ${String(bearing).padStart(3, "0")}°`;
+    bearingText.textContent = `${directionLabels[directionIndex]} · ${String(bearing).padStart(3, "0")}°`;
     distanceText.innerHTML = `${Math.max(0, indicatedDistance)} <span>m</span>`;
     signalBars.dataset.level = String(level);
     signalLevel.textContent = ["NONE", "FAINT", "LOW", "STRONG", "CLOSE"][level];
 
     if (!found) {
-      if (distance < 24) {
+      if (distance < 24 + cluesFound * 4) {
         found = true;
         player.vx = 0;
         player.vy = 0;
@@ -1325,14 +1501,16 @@
         statusText.textContent = "You found the treasure!";
         resetButton.innerHTML = '<span aria-hidden="true">↻</span> Find another treasure';
         playTone(880, 0.24);
+      } else if (time < clueNoticeUntil) {
+        statusText.textContent = clueMessage;
       } else if (distance < 80) {
-        statusText.textContent = `Treasure is close. Search just ${CLUE_DIRECTIONS[directionIndex]} of the trail.`;
+        statusText.textContent = `Treasure is close. Search just ${directionClues[directionIndex]} of the trail.`;
       } else if (distance < 180) {
-        statusText.textContent = `A warm signal lies ${CLUE_DIRECTIONS[directionIndex]}; follow the path toward the ruins.`;
+        statusText.textContent = `A warm signal lies ${directionClues[directionIndex]}; follow the path toward the ruins.`;
       } else if (distance < 300) {
-        statusText.textContent = `Faint signal ${CLUE_DIRECTIONS[directionIndex]}. Stay on the old trail.`;
+        statusText.textContent = `Faint signal ${directionClues[directionIndex]}. Stay on the old trail.`;
       } else {
-        statusText.textContent = `Head ${CLUE_DIRECTIONS[directionIndex]}; the needle leads deeper into the island.`;
+        statusText.textContent = `Head ${directionClues[directionIndex]}; the needle leads deeper into the island.`;
       }
     }
     lastReadoutTime = time;
@@ -1395,6 +1573,7 @@
       );
       player.facing += facingDelta * Math.min(1, delta * 12);
     }
+    collectNearbyClues(time);
     if (time - lastReadoutTime > 100) updateReadout(time);
   }
 
@@ -1437,7 +1616,7 @@
   window.addEventListener("keyup", (event) => {
     const key = keyAliases[event.key];
     if (key) keys.delete(key);
-    if (!found && keys.size === 0) navigationHint.textContent = "CLICK THE MAP TO CHART A COURSE";
+    if (!found && keys.size === 0) navigationHint.textContent = defaultNavigationHint();
   });
 
   canvas.addEventListener("pointerdown", (event) => {
@@ -1452,7 +1631,7 @@
 
   accuracySlider.addEventListener("input", () => {
     compassAccuracy = Number(accuracySlider.value) / 100;
-    accuracyValue.textContent = `${accuracySlider.value}%`;
+    updateClueHud();
     updateReadout(performance.now());
   });
 

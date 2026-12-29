@@ -408,6 +408,15 @@ h1 span {
   outline-offset: 2px;
 }
 
+.clue-progress {
+  display: block;
+  margin-top: 3px;
+  color: #a27c51;
+  font-family: "DM Mono", monospace;
+  font-size: 6px;
+  letter-spacing: 0.08em;
+}
+
 .signal-label,
 .signal-level {
   color: #929184;
