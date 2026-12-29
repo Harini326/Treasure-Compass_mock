@@ -1316,6 +1316,55 @@ kbd {
   gap: 12px;
 }
 
+.expedition-score {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  padding: 4px 7px;
+  border: 1px solid #e9e4d8;
+  border-radius: 4px;
+  white-space: nowrap;
+}
+
+.score-label {
+  color: #899083;
+  font-family: "DM Mono", monospace;
+  font-size: 6px;
+  letter-spacing: 0.1em;
+}
+
+.expedition-score strong {
+  color: var(--green);
+  font-family: "DM Mono", monospace;
+  font-size: 10px;
+}
+
+.score-award {
+  color: var(--orange);
+  font-size: 7px;
+  font-weight: 700;
+}
+
+.score-award:empty {
+  display: none;
+}
+
+.score-award:not(:empty) {
+  animation: score-award-pop 450ms ease-out;
+}
+
+@keyframes score-award-pop {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.85);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
 .menu-return-button {
   color: #788174;
 }
@@ -1438,6 +1487,19 @@ kbd {
     gap: 7px;
   }
 
+  .expedition-score {
+    gap: 3px;
+    padding: 3px 5px;
+  }
+
+  .expedition-score strong {
+    font-size: 9px;
+  }
+
+  .score-award {
+    font-size: 6px;
+  }
+
   .game-actions .reset-button {
     padding-left: 0;
     font-size: 9px;
@@ -1447,7 +1509,9 @@ kbd {
 @media (prefers-reduced-motion: reduce) {
   .menu-button,
   .menu-button .button-arrow,
-  .sound-indicator::after {
+  .sound-indicator::after,
+  .score-award:not(:empty) {
     transition: none;
+    animation: none;
   }
 }

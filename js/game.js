@@ -25,6 +25,8 @@
   const distanceText = document.querySelector("#distance-value");
   const signalBars = document.querySelector("#signal-bars");
   const signalLevel = document.querySelector("#signal-level");
+  const scoreValue = document.querySelector("#score-value");
+  const scoreAward = document.querySelector("#score-award");
   const accuracySlider = document.querySelector("#accuracy-slider");
   const accuracyValue = document.querySelector("#accuracy-value");
   const clueProgress = document.querySelector("#clue-progress");
@@ -110,6 +112,8 @@
   let selectedLevel = 0;
   let soundEnabled = true;
   let audioContext = null;
+  let rewardPoints = 0;
+  let discoveryTime = 0;
   let cluesFound = 0;
   let clueMessage = "";
   let clueNoticeUntil = 0;
@@ -467,12 +471,14 @@
     player.stepPhase = 0;
     player.moving = false;
     found = false;
+    discoveryTime = 0;
     cluesFound = 0;
     clueMessage = "";
     clueNoticeUntil = 0;
     clues.forEach((clue) => {
       clue.collected = false;
     });
+    scoreAward.textContent = "";
     keys.clear();
     clearMouseCourse();
     placeTreasure();
@@ -1108,6 +1114,38 @@
     context.restore();
   }
 
+  function drawDiscoveryEffect(time) {
+    if (!found || reducedMotion) return;
+    const elapsed = time - discoveryTime;
+    const duration = 1150;
+    if (elapsed < 0 || elapsed >= duration) return;
+
+    const progress = elapsed / duration;
+    context.save();
+    context.globalAlpha = 1 - progress;
+    context.strokeStyle = "#fff0b9";
+    context.lineWidth = Math.max(0.6, (1 - progress) * 3);
+    context.beginPath();
+    context.arc(treasure.x, treasure.y, 18 + progress * 82, 0, Math.PI * 2);
+    context.stroke();
+
+    for (let spark = 0; spark < 16; spark += 1) {
+      const angle = (spark / 16) * Math.PI * 2;
+      const radius = 14 + progress * (42 + (spark % 3) * 8);
+      context.fillStyle = spark % 3 === 0 ? "#fff0b9" : "#e8ae58";
+      context.beginPath();
+      context.arc(
+        treasure.x + Math.cos(angle) * radius,
+        treasure.y + Math.sin(angle) * radius,
+        Math.max(0.7, 2 - progress * 1.2),
+        0,
+        Math.PI * 2,
+      );
+      context.fill();
+    }
+    context.restore();
+  }
+
   function drawAtmosphere(time) {
     const phase = reducedMotion ? 0 : time;
     context.save();
@@ -1174,6 +1212,7 @@
       else if (object.type === "treasure") drawTreasure(time);
       else drawPlayer(time);
     });
+    drawDiscoveryEffect(time);
     drawAtmosphere(time);
   }
 
@@ -1493,14 +1532,26 @@
     if (!found) {
       if (distance < 24 + cluesFound * 4) {
         found = true;
+        discoveryTime = time;
         player.vx = 0;
         player.vy = 0;
         player.moving = false;
         keys.clear();
-        clearMouseCourse("TREASURE FOUND · START A NEW SEARCH");
-        statusText.textContent = "You found the treasure!";
+        const award = 100 + selectedLevel * 50 + cluesFound * 25;
+        rewardPoints += award;
+        scoreValue.textContent = rewardPoints.toLocaleString();
+        scoreAward.textContent = `+${award} pts`;
+        levelIndicator.textContent = `${levels[selectedLevel].name.toUpperCase()} · TREASURE RECOVERED`;
+        clearMouseCourse(`TREASURE FOUND · +${award} POINTS`);
+        statusText.textContent = `Treasure recovered! ${award} reward points earned.`;
         resetButton.innerHTML = '<span aria-hidden="true">↻</span> Find another treasure';
+        bearingText.textContent = "TREASURE FOUND";
+        distanceText.textContent = "FOUND";
+        signalBars.dataset.level = "4";
+        signalLevel.textContent = "FOUND";
+        compassNeedle.style.transform = "rotate(0deg)";
         playTone(880, 0.24);
+        playTone(1120, 0.32);
       } else if (time < clueNoticeUntil) {
         statusText.textContent = clueMessage;
       } else if (distance < 80) {
@@ -1708,7 +1759,7 @@
     });
     const release = () => {
       keys.delete(key);
-      if (!found && keys.size === 0) navigationHint.textContent = "CLICK THE MAP TO CHART A COURSE";
+      if (!found && keys.size === 0) navigationHint.textContent = defaultNavigationHint();
     };
     button.addEventListener("pointerup", release);
     button.addEventListener("pointercancel", release);

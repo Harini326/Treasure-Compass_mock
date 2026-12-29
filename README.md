@@ -17,6 +17,7 @@ Open `index.html` in a modern browser, or serve this folder with any static web 
 - Click or tap a clear spot on the island to chart an obstacle-aware route.
 - Adjust compass accuracy to trade a steadier bearing and distance estimate for a more challenging search.
 - Find and walk over the three glowing parchment clues. Each clue sharpens the compass, gives more precise directional guidance, strengthens the signal, and narrows the marked treasure search area.
+- Discover the hidden chest to earn reward points. The score carries across searches; harder levels and collected clues increase each treasure's reward.
 - Guide the animated explorer as they turn, walk, and smoothly slow down; slide around obstacles to find a clear route.
 - Avoid the trees, rocks, and old ruins. The compass signal gets stronger as you get closer.
 - Select **Start a new search** to hide another treasure.
