@@ -58,44 +58,44 @@
   const ACCELERATION = 1040;
   const FRICTION = 1420;
   const levels = [
-    { name: "The Shallows", minDistance: 150, maxDistance: 245 },
-    { name: "Open Waters", minDistance: 245, maxDistance: 350 },
-    { name: "Deep Island", minDistance: 350, maxDistance: 470 },
+    { name: "The Shallows", minDistance: 150, maxDistance: 245, clueCount: 2 },
+    { name: "Open Waters", minDistance: 245, maxDistance: 350, clueCount: 3 },
+    { name: "Deep Island", minDistance: 350, maxDistance: 470, clueCount: 3 },
   ];
   const keys = new Set();
   const player = { x: 435, y: 315, vx: 0, vy: 0, facing: 0, stepPhase: 0, moving: false };
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   let compassAccuracy = Number(accuracySlider.value) / 100;
   const obstacles = [
-    { x: 302, y: 207, radius: 22, type: "tree" },
-    { x: 356, y: 172, radius: 18, type: "tree" },
-    { x: 388, y: 213, radius: 15, type: "tree" },
+    { x: 302, y: 207, radius: 22, type: "tree", beginner: true },
+    { x: 356, y: 172, radius: 18, type: "tree", beginner: true },
+    { x: 388, y: 213, radius: 15, type: "tree", beginner: true },
     { x: 278, y: 257, radius: 19, type: "tree" },
     { x: 324, y: 237, radius: 16, type: "tree" },
-    { x: 613, y: 186, radius: 21, type: "tree" },
+    { x: 613, y: 186, radius: 21, type: "tree", beginner: true },
     { x: 679, y: 229, radius: 19, type: "tree" },
-    { x: 644, y: 151, radius: 18, type: "tree" },
+    { x: 644, y: 151, radius: 18, type: "tree", beginner: true },
     { x: 721, y: 189, radius: 17, type: "tree" },
     { x: 749, y: 252, radius: 21, type: "tree" },
     { x: 250, y: 342, radius: 20, type: "tree" },
     { x: 351, y: 394, radius: 17, type: "tree" },
     { x: 286, y: 405, radius: 17, type: "tree" },
     { x: 391, y: 419, radius: 19, type: "tree" },
-    { x: 616, y: 370, radius: 20, type: "tree" },
-    { x: 710, y: 346, radius: 18, type: "tree" },
+    { x: 616, y: 370, radius: 20, type: "tree", beginner: true },
+    { x: 710, y: 346, radius: 18, type: "tree", beginner: true },
     { x: 665, y: 414, radius: 18, type: "tree" },
     { x: 749, y: 389, radius: 21, type: "tree" },
     { x: 471, y: 175, radius: 14, type: "rock" },
-    { x: 527, y: 407, radius: 16, type: "rock" },
+    { x: 527, y: 407, radius: 16, type: "rock", beginner: true },
     { x: 555, y: 263, radius: 13, type: "rock" },
     { x: 416, y: 278, radius: 12, type: "rock" },
     { x: 204, y: 274, radius: 17, type: "rock" },
-    { x: 448, y: 440, radius: 13, type: "rock" },
+    { x: 448, y: 440, radius: 13, type: "rock", beginner: true },
     { x: 772, y: 305, radius: 18, type: "rock" },
     { x: 585, y: 430, radius: 15, type: "rock" },
-    { x: 515, y: 198, radius: 31, type: "ruins" },
+    { x: 515, y: 198, radius: 31, type: "ruins", beginner: true },
     { x: 693, y: 286, radius: 23, type: "ruins" },
-    { x: 515, y: 198, radius: 10, type: "cache" },
+    { x: 515, y: 198, radius: 10, type: "cache", beginner: true },
     { x: 693, y: 286, radius: 9, type: "cache" },
   ];
   const clues = [
@@ -110,6 +110,7 @@
   let lastReadoutTime = 0;
   let animationFrame = 0;
   let selectedLevel = 0;
+  let activeObstacles = obstacles.filter((obstacle) => obstacle.beginner);
   let soundEnabled = true;
   let audioContext = null;
   let rewardPoints = 0;
@@ -128,7 +129,7 @@
 
   function canStandAt(x, y) {
     if (!isOnIsland(x, y)) return false;
-    return obstacles.every((obstacle) => {
+    return activeObstacles.every((obstacle) => {
       const minimumDistance = obstacle.radius + PLAYER_RADIUS;
       return Math.hypot(x - obstacle.x, y - obstacle.y) >= minimumDistance;
     });
@@ -239,9 +240,17 @@
   }
 
   function defaultNavigationHint() {
-    return cluesFound < clues.length
+    return cluesFound < levels[selectedLevel].clueCount
       ? "COLLECT CLUES · CLICK TO MOVE"
       : "FOLLOW THE COMPASS · CLICK TO MOVE";
+  }
+
+  function activeClues() {
+    return clues.slice(0, levels[selectedLevel].clueCount);
+  }
+
+  function isClueVisible(clue) {
+    return selectedLevel !== 0 || Math.hypot(player.x - clue.x, player.y - clue.y) <= 50;
   }
 
   function clearMouseCourse(message = defaultNavigationHint()) {
@@ -261,13 +270,13 @@
       "aria-valuetext",
       `${accuracySlider.value}% selected, ${effectiveAccuracy}% effective`,
     );
-    clueProgress.textContent = `ANCIENT CLUES ${cluesFound} / ${clues.length}`;
+    clueProgress.textContent = `ANCIENT CLUES ${cluesFound} / ${levels[selectedLevel].clueCount}`;
   }
 
   function getSearchEstimate() {
     if (cluesFound === 0) return null;
-    const offsets = [0, 52, 25, 7];
-    const radii = [0, 100, 56, 27];
+    const offsets = levels[selectedLevel].clueCount === 2 ? [0, 34, 5] : [0, 52, 25, 7];
+    const radii = levels[selectedLevel].clueCount === 2 ? [0, 74, 23] : [0, 100, 56, 27];
     const towardCenter = Math.atan2(ISLAND.y - treasure.y, ISLAND.x - treasure.x) + 0.32;
     return {
       x: Math.max(12, Math.min(WORLD.width - 12, treasure.x + Math.cos(towardCenter) * offsets[cluesFound])),
@@ -360,7 +369,7 @@
 
   function collectNearbyClues(time) {
     let collected = false;
-    clues.forEach((clue) => {
+    activeClues().forEach((clue) => {
       if (clue.collected || Math.hypot(player.x - clue.x, player.y - clue.y) > PLAYER_RADIUS + clue.radius + 3) return;
       clue.collected = true;
       cluesFound += 1;
@@ -368,15 +377,21 @@
     });
     if (!collected) return false;
 
-    const messages = [
-      "First clue found. Your bearing sharpens and a search area appears.",
-      "Second clue found. The compass steadies and the search area narrows.",
-      "Final clue found. Your bearing is clear and the search area is small.",
-    ];
-    clueMessage = messages[cluesFound - 1];
+    if (selectedLevel === 0) {
+      clueMessage = cluesFound === 1
+        ? "Step one complete. Follow the main trail to uncover the second clue."
+        : "Step two complete. Your compass points to the treasure search area.";
+    } else {
+      const messages = [
+        "First clue found. Your bearing sharpens and a search area appears.",
+        "Second clue found. The compass steadies and the search area narrows.",
+        "Final clue found. Your bearing is clear and the search area is small.",
+      ];
+      clueMessage = messages[cluesFound - 1];
+    }
     clueNoticeUntil = time + 2800;
     updateClueHud();
-    navigationHint.textContent = `CLUE FOUND · ${cluesFound} OF ${clues.length}`;
+    navigationHint.textContent = `CLUE FOUND · ${cluesFound} OF ${levels[selectedLevel].clueCount}`;
     playTone(720 + cluesFound * 90, 0.18);
     updateReadout(time);
     return true;
@@ -448,8 +463,8 @@
           distance >= minDistance &&
           distance <= maxDistance &&
           isOnIsland(x, y, 30) &&
-          obstacles.every((obstacle) => Math.hypot(x - obstacle.x, y - obstacle.y) >= obstacle.radius + 34) &&
-          clues.every((clue) => Math.hypot(x - clue.x, y - clue.y) >= clue.radius + PLAYER_RADIUS + 48)
+          activeObstacles.every((obstacle) => Math.hypot(x - obstacle.x, y - obstacle.y) >= obstacle.radius + 34) &&
+          activeClues().every((clue) => Math.hypot(x - clue.x, y - clue.y) >= clue.radius + PLAYER_RADIUS + 48)
         ) {
           candidates.push({ x, y });
         }
@@ -463,6 +478,9 @@
   }
 
   function startNewSearch() {
+    activeObstacles = selectedLevel === 0
+      ? obstacles.filter((obstacle) => obstacle.beginner)
+      : obstacles;
     player.x = 435;
     player.y = 315;
     player.vx = 0;
@@ -688,22 +706,24 @@
     context.bezierCurveTo(185, -20, 225, -92, 346, -58);
     context.stroke();
     context.setLineDash([]);
-    context.strokeStyle = "rgb(231 216 171 / 76%)";
-    context.lineWidth = 10;
-    context.beginPath();
-    context.moveTo(-118, 211);
-    context.bezierCurveTo(-105, 142, -18, 137, -7, 71);
-    context.bezierCurveTo(0, 30, -28, -13, -5, -92);
-    context.stroke();
-    context.strokeStyle = "rgb(248 236 200 / 68%)";
-    context.lineWidth = 1.3;
-    context.setLineDash([2, 8]);
-    context.beginPath();
-    context.moveTo(-118, 211);
-    context.bezierCurveTo(-105, 142, -18, 137, -7, 71);
-    context.bezierCurveTo(0, 30, -28, -13, -5, -92);
-    context.stroke();
-    context.setLineDash([]);
+    if (selectedLevel !== 0) {
+      context.strokeStyle = "rgb(231 216 171 / 76%)";
+      context.lineWidth = 10;
+      context.beginPath();
+      context.moveTo(-118, 211);
+      context.bezierCurveTo(-105, 142, -18, 137, -7, 71);
+      context.bezierCurveTo(0, 30, -28, -13, -5, -92);
+      context.stroke();
+      context.strokeStyle = "rgb(248 236 200 / 68%)";
+      context.lineWidth = 1.3;
+      context.setLineDash([2, 8]);
+      context.beginPath();
+      context.moveTo(-118, 211);
+      context.bezierCurveTo(-105, 142, -18, 137, -7, 71);
+      context.bezierCurveTo(0, 30, -28, -13, -5, -92);
+      context.stroke();
+      context.setLineDash([]);
+    }
 
     context.setLineDash([4, 6]);
     context.strokeStyle = "rgb(113 132 91 / 38%)";
@@ -1198,8 +1218,10 @@
     drawIsland();
     drawMouseCourse(time);
     drawTreasureSearchArea(time);
-    const foreground = obstacles.map((obstacle) => ({ ...obstacle }));
-    clues.filter((clue) => !clue.collected).forEach((clue) => foreground.push({ ...clue, type: "clue" }));
+    const foreground = activeObstacles.map((obstacle) => ({ ...obstacle }));
+    activeClues()
+      .filter((clue) => !clue.collected && isClueVisible(clue))
+      .forEach((clue) => foreground.push({ ...clue, type: "clue" }));
     if (found) foreground.push({ ...treasure, type: "treasure" });
     foreground.push({ x: player.x, y: player.y, type: "player" });
     foreground.sort((first, second) => first.y - second.y);
@@ -1696,8 +1718,8 @@
   playButton.addEventListener("click", () => {
     mainMenu.hidden = true;
     gameScreen.hidden = false;
-    resizeCanvas();
     startNewSearch();
+    resizeCanvas();
     menuButton.focus();
   });
   menuButton.addEventListener("click", () => {
