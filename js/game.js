@@ -155,15 +155,15 @@
     { type: "vent", radius: 14, x: 455, y: 390, period: 5200, offset: 0.16 },
   ];
   const clues = [
-    { x: 370, y: 319, radius: 9, targetIndex: 0, collected: false },
-    { x: 579, y: 307, radius: 9, targetIndex: 0, collected: false },
-    { x: 310, y: 300, radius: 9, targetIndex: 1, collected: false },
-    { x: 635, y: 330, radius: 9, targetIndex: 1, collected: false },
-    { x: 342, y: 360, radius: 9, targetIndex: 0, collected: false },
-    { x: 690, y: 380, radius: 9, targetIndex: 1, collected: false },
+    { x: 370, y: 319, radius: 9, targetIndex: 0, clueNumber: 1, requires: [], collected: false },
+    { x: 579, y: 307, radius: 9, targetIndex: 0, clueNumber: 2, requires: [0, 2], collected: false },
+    { x: 310, y: 300, radius: 9, targetIndex: 1, clueNumber: 1, requires: [], collected: false },
+    { x: 635, y: 330, radius: 9, targetIndex: 1, clueNumber: 2, requires: [0, 2], collected: false },
+    { x: 342, y: 360, radius: 9, targetIndex: 0, clueNumber: 3, requires: [1, 3], collected: false },
+    { x: 690, y: 380, radius: 9, targetIndex: 1, clueNumber: 3, requires: [1, 3], collected: false },
   ];
 
-  let treasures = [{ x: 700, y: 315, found: false }];
+  let treasures = [{ x: 700, y: 315, found: false, revealed: false }];
   let found = false;
   let previousTime = 0;
   let lastReadoutTime = 0;
@@ -183,6 +183,9 @@
   let discoveryTime = 0;
   let discoveryPosition = { x: 700, y: 315 };
   let discoveryTargetIndex = 0;
+  let revealNoticeUntil = 0;
+  let revealNoticeText = "";
+  let revealNoticeTargetIndex = -1;
   let lost = false;
   let timerStartedAt = 0;
   let displayedElapsedSeconds = 0;
@@ -405,8 +408,13 @@
     return clues.slice(0, levels[selectedLevel].clueCount);
   }
 
+  function isClueAvailable(clue) {
+    return selectedLevel === 0 || clue.requires.every((clueIndex) => clues[clueIndex].collected);
+  }
+
   function isClueVisible(clue) {
-    return selectedLevel !== 0 || Math.hypot(player.x - clue.x, player.y - clue.y) <= 50;
+    return isClueAvailable(clue) &&
+      (selectedLevel !== 0 || Math.hypot(player.x - clue.x, player.y - clue.y) <= 50);
   }
 
   function clearMouseCourse(message = defaultNavigationHint()) {
@@ -612,15 +620,43 @@
     context.restore();
   }
 
+  function drawClueNetwork(time) {
+    if (selectedLevel === 0) return;
+    activeClues().forEach((clue) => {
+      if (clue.collected || !isClueAvailable(clue) || clue.requires.length === 0) return;
+      clue.requires.forEach((sourceIndex) => {
+        const source = clues[sourceIndex];
+        const midpointX = (source.x + clue.x) / 2;
+        const midpointY = (source.y + clue.y) / 2;
+        context.save();
+        context.globalAlpha = reducedMotion ? 0.32 : 0.24 + (Math.sin(time * 0.004) + 1) * 0.1;
+        context.strokeStyle = clue.targetIndex === 0
+          ? "rgb(238 196 108 / 82%)"
+          : "rgb(104 183 177 / 86%)";
+        context.lineWidth = 1.7;
+        context.setLineDash([3, 6]);
+        context.lineDashOffset = reducedMotion ? 0 : -time * 0.012;
+        context.beginPath();
+        context.moveTo(source.x, source.y);
+        context.quadraticCurveTo(midpointX, midpointY - 10, clue.x, clue.y);
+        context.stroke();
+        context.restore();
+      });
+    });
+  }
+
   function collectNearbyClues(time) {
     let collected = false;
     let lastCollectedTarget = 0;
-    activeClues().forEach((clue) => {
+    let lastCollectedClue = null;
+    const collectibleClues = activeClues().filter((clue) => !clue.collected && isClueVisible(clue));
+    collectibleClues.forEach((clue) => {
       if (clue.collected || Math.hypot(player.x - clue.x, player.y - clue.y) > PLAYER_RADIUS + clue.radius + 3) return;
       clue.collected = true;
       cluesFound += 1;
       targetCluesFound[clue.targetIndex] += 1;
       lastCollectedTarget = clue.targetIndex;
+      lastCollectedClue = clue;
       collected = true;
     });
     if (!collected) return false;
@@ -631,13 +667,25 @@
         : "Step two complete. Your compass points to the treasure search area.";
     } else {
       const targetLabel = lastCollectedTarget === 0 ? "A" : "B";
-      const targetClueCount = targetCluesFound[lastCollectedTarget];
-      clueMessage = `Target ${targetLabel} clue ${targetClueCount} found. Its bearing sharpens and search area narrows.`;
+      const clueIndex = clues.indexOf(lastCollectedClue);
+      const linkedClues = activeClues().filter((clue) =>
+        !clue.collected && clue.requires.includes(clueIndex) && isClueAvailable(clue),
+      );
+      const linkMessage = linkedClues.length > 1
+        ? " The shared trail reveals the next clues for both targets."
+        : linkedClues.length === 1
+          ? ` The link reveals Target ${linkedClues[0].targetIndex === 0 ? "A" : "B"} clue ${linkedClues[0].clueNumber}.`
+        : "";
+      clueMessage = `Target ${targetLabel} clue ${lastCollectedClue.clueNumber} found. Its bearing sharpens and search area narrows.${linkMessage}`;
+      navigationHint.textContent =
+        `CLUE FOUND · ${cluesFound} OF ${levels[selectedLevel].clueCount}${linkedClues.length ? " · LINK REVEALED" : ""}`;
     }
     clueNoticeUntil = time + 2800;
     updateClueHud();
     updateObjectiveHud();
-    navigationHint.textContent = `CLUE FOUND · ${cluesFound} OF ${levels[selectedLevel].clueCount}`;
+    if (selectedLevel === 0) {
+      navigationHint.textContent = `CLUE FOUND · ${cluesFound} OF ${levels[selectedLevel].clueCount}`;
+    }
     playTone(720 + cluesFound * 90, 0.18);
     if (selectedLevel === 1) playTone(1080 + cluesFound * 60, 0.12, "triangle", 0.022);
     updateReadout(time);
@@ -730,7 +778,7 @@
     for (const candidate of candidates) {
       if (!findMousePath(candidate)) continue;
       if (treasureCount === 1) {
-        treasures = [{ ...candidate, found: false }];
+        treasures = [{ ...candidate, found: false, revealed: false }];
         return;
       }
       const separatedCandidate = reachableCandidates.find((placed) =>
@@ -738,8 +786,8 @@
       );
       if (separatedCandidate) {
         treasures = [
-          { ...separatedCandidate, found: false },
-          { ...candidate, found: false },
+          { ...separatedCandidate, found: false, revealed: false },
+          { ...candidate, found: false, revealed: false },
         ];
         return;
       }
@@ -783,6 +831,9 @@
     discoveryTime = 0;
     discoveryPosition = { x: player.x, y: player.y };
     discoveryTargetIndex = 0;
+    revealNoticeUntil = 0;
+    revealNoticeText = "";
+    revealNoticeTargetIndex = -1;
     cluesFound = 0;
     targetCluesFound = [0, 0];
     searchAwardPoints = 0;
@@ -1930,6 +1981,33 @@
     context.restore();
   }
 
+  function drawTreasureSignal(time, treasure, targetIndex) {
+    const cluesForTarget = targetCluesFound[targetIndex];
+    const revealRadius = 180 + cluesForTarget * 30;
+    const distance = Math.hypot(player.x - treasure.x, player.y - treasure.y);
+    const reveal = Math.max(0, 1 - distance / revealRadius);
+    const pulse = reducedMotion ? 0 : Math.sin(time * 0.004 + targetIndex) * 3;
+    const color = targetIndex === 0 ? "rgb(245 197 105 / 86%)" : "rgb(107 201 194 / 88%)";
+    context.save();
+    context.translate(treasure.x, treasure.y);
+    context.globalAlpha = 0.18 + reveal * 0.48;
+    context.strokeStyle = color;
+    context.lineWidth = 1.4;
+    context.setLineDash([3, 5]);
+    context.lineDashOffset = reducedMotion ? 0 : -time * 0.012;
+    context.beginPath();
+    context.arc(0, 0, 26 + pulse, 0, Math.PI * 2);
+    context.stroke();
+    context.setLineDash([]);
+    context.fillStyle = color;
+    context.beginPath();
+    context.arc(0, -25 - pulse, 2 + reveal * 1.5, 0, Math.PI * 2);
+    context.fill();
+    context.globalAlpha = 0.24 + reveal * 0.7;
+    drawTreasure(time, { x: 0, y: 0 }, targetIndex);
+    context.restore();
+  }
+
   function drawDiscoveryEffect(time) {
     if (!discoveryTime || reducedMotion) return;
     const elapsed = time - discoveryTime;
@@ -2043,12 +2121,14 @@
     if (selectedLevel === 2) drawDeepKingdom(time);
     drawMouseCourse(time);
     drawTreasureSearchArea(time);
+    drawClueNetwork(time);
     const foreground = activeObstacles.map((obstacle) => ({ ...obstacle }));
     activeClues()
       .filter((clue) => !clue.collected && isClueVisible(clue))
       .forEach((clue) => foreground.push({ ...clue, type: "clue" }));
     treasures.forEach((treasure, targetIndex) => {
       if (treasure.found) foreground.push({ ...treasure, targetIndex, type: "treasure" });
+      else if (treasure.revealed) foreground.push({ ...treasure, targetIndex, type: "treasure-signal" });
     });
     foreground.push({ x: player.x, y: player.y, type: "player" });
     foreground.sort((first, second) => first.y - second.y);
@@ -2065,6 +2145,7 @@
       else if (object.type === "vent") drawSteamVent(object, time);
       else if (object.type === "cache") drawRelicChest(object.x, object.y, object.radius);
       else if (object.type === "clue") drawClue(object, time);
+      else if (object.type === "treasure-signal") drawTreasureSignal(time, object, object.targetIndex);
       else if (object.type === "treasure") drawTreasure(time, object, object.targetIndex);
       else drawPlayer(time);
     });
@@ -2464,6 +2545,11 @@
     updateTimer(time);
     if (lost) return;
 
+    if (revealNoticeTargetIndex === targetIndex) {
+      revealNoticeUntil = 0;
+      revealNoticeText = "";
+      revealNoticeTargetIndex = -1;
+    }
     const level = levels[selectedLevel];
     const finalTreasure = treasures.every((candidate, index) => candidate.found || index === targetIndex);
     const timeBonus = level.timeBonusPerMinute && finalTreasure
@@ -2578,6 +2664,22 @@
     compassDial.dataset.signal = String(activeReadout.signal);
 
     targetReadouts.forEach((readout, targetIndex) => {
+      if (
+        !readout ||
+        selectedLevel === 0 ||
+        treasures[targetIndex].revealed ||
+        readout.distance > 180 + targetCluesFound[targetIndex] * 30
+      ) {
+        return;
+      }
+      treasures[targetIndex].revealed = true;
+      revealNoticeUntil = time + 3000;
+      revealNoticeTargetIndex = targetIndex;
+      revealNoticeText = `Target ${targetIndex === 0 ? "A" : "B"}'s buried chest is visible. Move in to recover it.`;
+      playTone(920 + targetIndex * 140, 0.2, "triangle", 0.035);
+    });
+
+    targetReadouts.forEach((readout, targetIndex) => {
       if (readout && readout.distance < 24 + targetCluesFound[targetIndex] * 4) {
         recoverTreasure(targetIndex, time);
       }
@@ -2589,6 +2691,8 @@
 
     if (time < hazardNoticeUntil) {
       statusText.textContent = hazardNoticeText;
+    } else if (time < revealNoticeUntil) {
+      statusText.textContent = revealNoticeText;
     } else if (time < clueNoticeUntil) {
       statusText.textContent = clueMessage;
     } else if (activeReadout.distance < 80) {

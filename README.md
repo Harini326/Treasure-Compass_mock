@@ -16,7 +16,7 @@ Open `index.html` in a modern browser, or serve this folder with any static web 
 - Move with the arrow keys or WASD. On touch screens, use the directional buttons below the map.
 - Click or tap a clear spot on the island to chart an obstacle-aware route.
 - Adjust compass accuracy to trade steadier bearings and distance estimates for a more challenging search. On advanced charts, each clue improves that target's compass independently.
-- Find and walk over the hidden parchment clues. Each clue sharpens that treasure's compass bearing, improves its distance estimate and signal, and narrows its marked search area.
+- Find and walk over the hidden parchment clues. Each clue sharpens that treasure's compass bearing, improves its distance estimate and signal, and narrows its marked search area. On advanced charts, clue chains for targets A and B cross-link to reveal the next fragments.
 - **The Shallows** is a two-step clue hunt with two clues that appear as you approach, a simple main trail, and fewer static obstacles. Complete it within five minutes to unlock Open Waters.
 - **Open Waters** and **Deep Island** are advanced hunts with two simultaneous treasures and twin compass bearings. Open Waters features dense forests, ancient temples, branching trails, and quicksand bogs. Both advanced islands add roaming sentinels, moving spike traps, and timed steam vents. Hazards block movement without deducting score; wait for an opening or find another route.
 - **Deep Island** has two treasures, three clues for each, a denser obstacle layout, and a waterfall that blocks the route. Temple portals and the hidden chamber glow as you explore.
@@ -24,6 +24,7 @@ Open `index.html` in a modern browser, or serve this folder with any static web 
 - Finding the Level 1 treasure wins the expedition and saves the Open Waters unlock in this browser. Use the completion dialog to continue or replay the level.
 - The elapsed timer freezes at discovery or timeout; score is shown alongside it and carries across searches.
 - Discover each hidden chest to earn reward points; harder levels and collected clues increase each treasure's reward. Recover both Open Waters treasures quickly to earn 25 bonus points per full minute remaining.
+- A close compass signal reveals a buried chest on advanced charts; move in to recover it. Each target is detected and recovered independently.
 - Clue, hazard, treasure, and timeout sounds are synthesized in-browser and can be muted from the main menu.
 - Guide the animated explorer as they turn, walk, and smoothly slow down; slide around obstacles to find a clear route.
 - Avoid the trees, rocks, and old ruins. The compass signal gets stronger as you get closer.
