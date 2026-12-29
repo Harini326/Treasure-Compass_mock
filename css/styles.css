@@ -252,6 +252,38 @@ h1 span {
     #f8f5ed;
 }
 
+.compass[data-chart="1"][data-signal="1"] {
+  box-shadow: 0 0 0 1px rgb(202 159 81 / 22%);
+}
+
+.compass[data-chart="1"][data-signal="2"] {
+  box-shadow: 0 0 0 2px rgb(202 159 81 / 28%);
+}
+
+.compass[data-chart="1"][data-signal="3"] {
+  box-shadow: 0 0 0 3px rgb(202 159 81 / 36%);
+}
+
+.compass[data-chart="1"][data-signal="4"] {
+  border-color: #d1a858;
+  animation: compass-signal-pulse 1.5s ease-in-out infinite;
+}
+
+.compass[data-chart="1"][data-signal="2"] .compass-needle,
+.compass[data-chart="1"][data-signal="3"] .compass-needle,
+.compass[data-chart="1"][data-signal="4"] .compass-needle,
+.compass[data-chart="1"][data-signal="2"] .compass-needle-secondary,
+.compass[data-chart="1"][data-signal="3"] .compass-needle-secondary,
+.compass[data-chart="1"][data-signal="4"] .compass-needle-secondary {
+  filter: drop-shadow(0 0 2px rgb(200 153 70 / 55%));
+}
+
+@keyframes compass-signal-pulse {
+  50% {
+    box-shadow: 0 0 0 4px rgb(202 159 81 / 30%), 0 0 12px rgb(202 159 81 / 22%);
+  }
+}
+
 .compass::before,
 .compass::after {
   position: absolute;
@@ -1683,6 +1715,7 @@ kbd {
   .menu-button .button-arrow,
   .level-option,
   .sound-indicator::after,
+  .compass[data-chart="1"][data-signal="4"],
   .score-award:not(:empty) {
     transition: none;
     animation: none;

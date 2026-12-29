@@ -19,6 +19,7 @@
   const dialogContent = document.querySelector("#dialog-content");
   const levelLabel = document.querySelector("#menu-level-label");
   const levelIndicator = document.querySelector("#level-indicator");
+  const compassDial = document.querySelector(".compass");
   const compassNeedle = document.querySelector("#compass-needle");
   const secondaryCompassNeedle = document.querySelector("#compass-needle-secondary");
   const bearingText = document.querySelector("#bearing-value");
@@ -67,7 +68,7 @@
   const LEVEL_TWO_UNLOCK_KEY = "treasure-compass.open-waters-unlocked";
   const levels = [
     { name: "The Shallows", minDistance: 150, maxDistance: 245, treasureCount: 1, cluesPerTreasure: 2, clueCount: 2, timeLimitSeconds: 5 * 60 },
-    { name: "Open Waters", minDistance: 245, maxDistance: 390, treasureCount: 2, cluesPerTreasure: 2, clueCount: 4, timeLimitSeconds: 6 * 60 },
+    { name: "Open Waters", minDistance: 245, maxDistance: 390, treasureCount: 2, cluesPerTreasure: 2, clueCount: 4, timeLimitSeconds: 6 * 60, timeBonusPerMinute: 25 },
     { name: "Deep Island", minDistance: 350, maxDistance: 470, treasureCount: 2, cluesPerTreasure: 3, clueCount: 6, timeLimitSeconds: null },
   ];
   const keys = new Set();
@@ -168,6 +169,7 @@
   let audioContext = null;
   let rewardPoints = 0;
   let searchAwardPoints = 0;
+  let timeBonusPoints = 0;
   let discoveryTime = 0;
   let discoveryPosition = { x: 700, y: 315 };
   let discoveryTargetIndex = 0;
@@ -247,6 +249,7 @@
         ? "MOVING TRAP · WAIT OR GO AROUND"
         : "STEAM VENT ACTIVE · KEEP CLEAR";
     statusText.textContent = hazardNoticeText;
+    playTone(196, 0.16, "triangle", 0.03);
   }
 
   function resolveDynamicCollision(time) {
@@ -491,6 +494,8 @@
     statusText.textContent = `Time is up. Restart ${levelName} and try again.`;
     levelIndicator.textContent = `${levelName.toUpperCase()} · TIME EXPIRED`;
     resetButton.innerHTML = `<span aria-hidden="true">↻</span> Restart ${levelName}`;
+    playTone(247, 0.18, "triangle", 0.03);
+    playTone(185, 0.24, "sine", 0.025);
     updateObjectiveHud();
     openDialog("timeUp");
   }
@@ -624,6 +629,7 @@
     updateObjectiveHud();
     navigationHint.textContent = `CLUE FOUND · ${cluesFound} OF ${levels[selectedLevel].clueCount}`;
     playTone(720 + cluesFound * 90, 0.18);
+    if (selectedLevel === 1) playTone(1080 + cluesFound * 60, 0.12, "triangle", 0.022);
     updateReadout(time);
     return true;
   }
@@ -770,6 +776,7 @@
     cluesFound = 0;
     targetCluesFound = [0, 0];
     searchAwardPoints = 0;
+    timeBonusPoints = 0;
     clueMessage = "";
     clueNoticeUntil = 0;
     clues.forEach((clue) => {
@@ -884,7 +891,7 @@
     context.restore();
   }
 
-  function drawIsland() {
+  function drawIsland(time = 0) {
     context.save();
     context.translate(ISLAND.x, ISLAND.y);
 
@@ -1004,6 +1011,7 @@
     context.strokeStyle = "rgb(248 236 200 / 68%)";
     context.lineWidth = 1.3;
     context.setLineDash([2, 8]);
+    context.lineDashOffset = denseJungle && !reducedMotion ? -time * 0.008 : 0;
     context.beginPath();
     context.moveTo(-365, 45);
     context.bezierCurveTo(-280, 5, -225, 80, -147, 22);
@@ -1022,6 +1030,7 @@
       context.strokeStyle = "rgb(248 236 200 / 68%)";
       context.lineWidth = 1.3;
       context.setLineDash([2, 8]);
+      context.lineDashOffset = denseJungle && !reducedMotion ? -time * 0.008 : 0;
       context.beginPath();
       context.moveTo(-118, 211);
       context.bezierCurveTo(-105, 142, -18, 137, -7, 71);
@@ -1039,6 +1048,7 @@
         context.strokeStyle = "rgb(248 236 200 / 68%)";
         context.lineWidth = 1.3;
         context.setLineDash([2, 8]);
+        context.lineDashOffset = reducedMotion ? 0 : -time * 0.008;
         context.beginPath();
         route();
         context.stroke();
@@ -1795,6 +1805,33 @@
       context.arc(x + driftX, y + driftY, 1 + shimmer * 0.65, 0, Math.PI * 2);
       context.fill();
     });
+    if (selectedLevel === 1) {
+      [
+        { x: 235, y: 224, color: [246, 202, 119] },
+        { x: 696, y: 147, color: [128, 211, 191] },
+      ].forEach(({ x, y, color }, index) => {
+        const shimmer = reducedMotion ? 0.5 : (Math.sin(phase * 0.0018 + index * 2) + 1) * 0.5;
+        const radius = 30 + shimmer * 11;
+        const aura = context.createRadialGradient(x, y, 1, x, y, radius);
+        aura.addColorStop(0, `rgba(${color.join(", ")}, ${0.13 + shimmer * 0.12})`);
+        aura.addColorStop(1, `rgba(${color.join(", ")}, 0)`);
+        context.fillStyle = aura;
+        context.beginPath();
+        context.arc(x, y, radius, 0, Math.PI * 2);
+        context.fill();
+
+        for (let mote = 0; mote < 3; mote += 1) {
+          const angle = reducedMotion ? mote * Math.PI * 2 / 3 : phase * 0.00045 + mote * Math.PI * 2 / 3 + index;
+          const orbit = 12 + mote * 5;
+          const moteX = x + Math.cos(angle) * orbit;
+          const moteY = y + Math.sin(angle) * orbit * 0.65;
+          context.fillStyle = `rgba(${color.join(", ")}, ${0.3 + shimmer * 0.45})`;
+          context.beginPath();
+          context.arc(moteX, moteY, 1 + shimmer, 0, Math.PI * 2);
+          context.fill();
+        }
+      });
+    }
     context.restore();
   }
 
@@ -1802,7 +1839,7 @@
     if (!context) return;
     context.clearRect(0, 0, WORLD.width, WORLD.height);
     drawOcean(time);
-    drawIsland();
+    drawIsland(time);
     drawMouseCourse(time);
     drawTreasureSearchArea(time);
     const foreground = activeObstacles.map((obstacle) => ({ ...obstacle }));
@@ -2123,7 +2160,7 @@
     const levelDescription = openWatersButton.querySelector(".level-copy small");
     if (levelDescription) {
       levelDescription.textContent = levelTwoUnlocked
-        ? "Two targets · four clues · six-minute hunt"
+        ? "Twin hunt · six minutes · speed bonus"
         : "Complete Level 1 to unlock";
     }
   }
@@ -2148,13 +2185,18 @@
       summary.textContent = `The Shallows is complete in ${formatElapsedTime(displayedElapsedSeconds)}. You earned ${award} points; Open Waters is unlocked.`;
       nextLevelButton.hidden = false;
     } else {
-      summary.textContent = `${levels[selectedLevel].name} complete: both treasures recovered in ${formatElapsedTime(displayedElapsedSeconds)}. You earned ${award} points.`;
+      const speedBonus = timeBonusPoints
+        ? `, including ${timeBonusPoints} speed-bonus points`
+        : "";
+      summary.textContent =
+        `${levels[selectedLevel].name} complete: both treasures recovered in ${formatElapsedTime(displayedElapsedSeconds)}. ` +
+        `You earned ${award} points${speedBonus}.`;
       nextLevelButton.hidden = true;
     }
     restartLevelButton.textContent = `Replay ${levels[selectedLevel].name}`;
   }
 
-  function playTone(frequency, duration) {
+  function playTone(frequency, duration, type = "sine", peakVolume = 0.045) {
     if (!soundEnabled || !window.AudioContext) return;
     if (!audioContext) audioContext = new window.AudioContext();
     if (audioContext.state === "suspended") {
@@ -2164,10 +2206,10 @@
     const oscillator = audioContext.createOscillator();
     const volume = audioContext.createGain();
     const now = audioContext.currentTime;
-    oscillator.type = "sine";
+    oscillator.type = type;
     oscillator.frequency.setValueAtTime(frequency, now);
     volume.gain.setValueAtTime(0.0001, now);
-    volume.gain.exponentialRampToValueAtTime(0.045, now + 0.015);
+    volume.gain.exponentialRampToValueAtTime(peakVolume, now + 0.015);
     volume.gain.exponentialRampToValueAtTime(0.0001, now + duration);
     oscillator.connect(volume);
     volume.connect(audioContext.destination);
@@ -2219,18 +2261,24 @@
     updateTimer(time);
     if (lost) return;
 
+    const level = levels[selectedLevel];
+    const finalTreasure = treasures.every((candidate, index) => candidate.found || index === targetIndex);
+    const timeBonus = level.timeBonusPerMinute && finalTreasure
+      ? Math.floor(Math.max(0, level.timeLimitSeconds - displayedElapsedSeconds) / 60) * level.timeBonusPerMinute
+      : 0;
     target.found = true;
     discoveryTime = time;
     discoveryPosition = { x: target.x, y: target.y };
     discoveryTargetIndex = targetIndex;
     const cluesForTarget = targetCluesFound[targetIndex];
-    const award = 100 + selectedLevel * 50 + cluesForTarget * 25;
+    const award = 100 + selectedLevel * 50 + cluesForTarget * 25 + timeBonus;
     searchAwardPoints += award;
+    timeBonusPoints += timeBonus;
     rewardPoints += award;
     scoreValue.textContent = rewardPoints.toLocaleString();
     scoreAward.textContent = `+${award} pts`;
     playTone(880, 0.24);
-    playTone(1120, 0.32);
+    playTone(1120, 0.32, "triangle", 0.04);
 
     const allTreasuresFound = treasures.every((treasure) => treasure.found);
     if (!allTreasuresFound) {
@@ -2261,6 +2309,7 @@
     distanceText.textContent = "FOUND";
     signalBars.dataset.level = "4";
     signalLevel.textContent = "FOUND";
+    compassDial.dataset.signal = "4";
     compassNeedle.classList.remove("compass-needle-focus-b");
     compassNeedle.style.transform = "rotate(0deg)";
     secondaryCompassNeedle.hidden = true;
@@ -2271,6 +2320,7 @@
       row.querySelector("[data-target-distance]").textContent = "RECOVERED";
     });
     playTone(1120, 0.32);
+    playTone(1320, 0.36, "triangle", 0.04);
     showLevelResult(searchAwardPoints);
   }
 
@@ -2321,6 +2371,8 @@
     distanceText.innerHTML = `${activeReadout.indicatedDistance} <span>m</span>`;
     signalBars.dataset.level = String(activeReadout.signal);
     signalLevel.textContent = ["NONE", "FAINT", "LOW", "STRONG", "CLOSE"][activeReadout.signal];
+    compassDial.dataset.chart = String(selectedLevel);
+    compassDial.dataset.signal = String(activeReadout.signal);
 
     targetReadouts.forEach((readout, targetIndex) => {
       if (readout && readout.distance < 24 + targetCluesFound[targetIndex] * 4) {

@@ -3,7 +3,7 @@
 A small, responsive treasure-hunting game built with HTML, CSS, and the Canvas API. No dependencies or build step are required.
 
 The main menu features an illustrated island scene, selectable difficulty levels, instructions, and a sound toggle.
-The canvas maps use level-specific terrain, dense forests, ancient temples, branching pathways, quicksand hazards, relic chests, sea glints, and fireflies.
+The canvas maps use level-specific terrain, dense forests, ancient temples, branching pathways, quicksand hazards, relic chests, sea glints, and fireflies. Open Waters animates its trail markers and temple motes, and its compass glow strengthens as treasure signals grow stronger.
 
 ## Run the game
 
@@ -23,7 +23,8 @@ Open `index.html` in a modern browser, or serve this folder with any static web 
 - Follow the objective HUD from clue to clue, then use the straight compass bearing to the treasure. The Shallows has a five-minute limit; Open Waters has six minutes to recover both treasures; Deep Island is untimed. Running out of time ends a timed search, and restart begins a fresh attempt.
 - Finding the Level 1 treasure wins the expedition and saves the Open Waters unlock in this browser. Use the completion dialog to continue or replay the level.
 - The elapsed timer freezes at discovery or timeout; score is shown alongside it and carries across searches.
-- Discover each hidden chest to earn reward points; harder levels and collected clues increase each treasure's reward.
+- Discover each hidden chest to earn reward points; harder levels and collected clues increase each treasure's reward. Recover both Open Waters treasures quickly to earn 25 bonus points per full minute remaining.
+- Clue, hazard, treasure, and timeout sounds are synthesized in-browser and can be muted from the main menu.
 - Guide the animated explorer as they turn, walk, and smoothly slow down; slide around obstacles to find a clear route.
 - Avoid the trees, rocks, and old ruins. The compass signal gets stronger as you get closer.
 - Select **Start a new search** to hide another treasure.
