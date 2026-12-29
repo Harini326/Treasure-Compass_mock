@@ -71,6 +71,12 @@
   const ACCELERATION = 1040;
   const FRICTION = 1420;
   const LEVEL_TWO_UNLOCK_KEY = "treasure-compass.open-waters-unlocked";
+  const LEVEL_THREE_UNLOCK_KEY = "treasure-compass.deep-island-unlocked";
+  const FINAL_VICTORY_KEY = "treasure-compass.final-victory";
+  const TOTAL_SCORE_KEY = "treasure-compass.total-score";
+  const SELECTED_LEVEL_KEY = "treasure-compass.selected-level";
+  const PROGRESS_VERSION_KEY = "treasure-compass.progress-version";
+  const PROGRESS_VERSION = "2";
   const levels = [
     { name: "The Shallows", minDistance: 150, maxDistance: 245, treasureCount: 1, cluesPerTreasure: 2, clueCount: 2, timeLimitSeconds: 5 * 60 },
     { name: "Open Waters", minDistance: 245, maxDistance: 390, treasureCount: 2, cluesPerTreasure: 2, clueCount: 4, timeLimitSeconds: 6 * 60, timeBonusPerMinute: 25 },
@@ -189,6 +195,8 @@
   let lastHazardContactTime = -Infinity;
   let hazardSlowUntil = 0;
   let levelTwoUnlocked = false;
+  let levelThreeUnlocked = false;
+  let finalVictoryAchieved = false;
   let soundEnabled = true;
   let audioContext = null;
   let rewardPoints = 0;
@@ -217,9 +225,39 @@
 
   try {
     levelTwoUnlocked = window.localStorage.getItem(LEVEL_TWO_UNLOCK_KEY) === "true";
+    finalVictoryAchieved = window.localStorage.getItem(FINAL_VICTORY_KEY) === "true";
+    const savedLevelThree = window.localStorage.getItem(LEVEL_THREE_UNLOCK_KEY) === "true";
+    const savedProgressVersion = window.localStorage.getItem(PROGRESS_VERSION_KEY);
+    const legacyProgress = savedProgressVersion !== PROGRESS_VERSION;
+    levelThreeUnlocked = savedLevelThree || finalVictoryAchieved || (legacyProgress && levelTwoUnlocked);
+    if (levelThreeUnlocked) levelTwoUnlocked = true;
+    if (legacyProgress) {
+      window.localStorage.setItem(PROGRESS_VERSION_KEY, PROGRESS_VERSION);
+      if (levelThreeUnlocked) window.localStorage.setItem(LEVEL_THREE_UNLOCK_KEY, "true");
+    }
+    const savedScore = window.localStorage.getItem(TOTAL_SCORE_KEY);
+    if (savedScore !== null) {
+      const parsedScore = Number(savedScore);
+      if (Number.isSafeInteger(parsedScore) && parsedScore >= 0) {
+        rewardPoints = parsedScore;
+      } else {
+        console.error("Saved expedition score is invalid and was ignored.");
+      }
+    }
+    const savedLevel = window.localStorage.getItem(SELECTED_LEVEL_KEY);
+    if (savedLevel !== null) {
+      const parsedLevel = Number(savedLevel);
+      if (Number.isInteger(parsedLevel) && parsedLevel >= 0 && parsedLevel < levels.length) {
+        selectedLevel = isLevelUnlocked(parsedLevel) ? parsedLevel : 0;
+      } else {
+        console.error("Saved level selection is invalid and was ignored.");
+      }
+    }
   } catch (error) {
-    console.error("Could not read level unlock progress.", error);
+    console.error("Could not load saved expedition progress.", error);
   }
+  scoreValue.textContent = rewardPoints.toLocaleString();
+  levelLabel.textContent = levels[selectedLevel].name.toUpperCase();
 
   function isOnIsland(x, y, padding = PLAYER_RADIUS) {
     const dx = (x - ISLAND.x) / (ISLAND.radiusX - padding);
@@ -912,6 +950,7 @@
     displayedElapsedSeconds = 0;
     renderTimer(0);
     scoreAward.textContent = "";
+    scoreValue.textContent = rewardPoints.toLocaleString();
     keys.clear();
     clearMouseCourse();
     updateDynamicObstacles(performance.now());
@@ -2519,26 +2558,52 @@
 
   function updateLevelAvailability() {
     const openWatersButton = dialogContent.querySelector('[data-level="1"]');
-    if (!openWatersButton) return;
+    const deepIslandButton = dialogContent.querySelector('[data-level="2"]');
+    if (!openWatersButton || !deepIslandButton) return;
     openWatersButton.disabled = !levelTwoUnlocked;
-    const levelState = openWatersButton.querySelector("[data-level-state]");
-    if (levelState) levelState.textContent = levelTwoUnlocked ? "UNLOCKED" : "LOCKED";
+    const openWatersState = openWatersButton.querySelector("[data-level-state]");
+    if (openWatersState) openWatersState.textContent = levelTwoUnlocked ? "UNLOCKED" : "LOCKED";
     const levelDescription = openWatersButton.querySelector(".level-copy small");
     if (levelDescription) {
-      levelDescription.textContent = levelTwoUnlocked
-        ? "Twin hunt · six minutes · speed bonus"
-        : "Complete Level 1 to unlock";
+      levelDescription.textContent = levelTwoUnlocked ? "Twin hunt · six minutes · speed bonus" : "Complete Level 1 to unlock";
+    }
+    deepIslandButton.disabled = !levelThreeUnlocked;
+    const deepIslandState = deepIslandButton.querySelector("[data-level-state]");
+    if (deepIslandState) {
+      deepIslandState.textContent = finalVictoryAchieved ? "COMPLETE" : levelThreeUnlocked ? "UNLOCKED" : "LOCKED";
+    }
+    const deepIslandDescription = deepIslandButton.querySelector(".level-copy small");
+    if (deepIslandDescription) {
+      deepIslandDescription.textContent = levelThreeUnlocked
+        ? finalVictoryAchieved ? "Ancient kingdom · final victory" : "Ancient kingdom · final rune lock"
+        : "Complete Open Waters to unlock";
+    }
+  }
+
+  function saveProgress() {
+    try {
+      window.localStorage.setItem(LEVEL_TWO_UNLOCK_KEY, String(levelTwoUnlocked));
+      window.localStorage.setItem(LEVEL_THREE_UNLOCK_KEY, String(levelThreeUnlocked));
+      window.localStorage.setItem(FINAL_VICTORY_KEY, String(finalVictoryAchieved));
+      window.localStorage.setItem(TOTAL_SCORE_KEY, String(rewardPoints));
+      window.localStorage.setItem(SELECTED_LEVEL_KEY, String(selectedLevel));
+      window.localStorage.setItem(PROGRESS_VERSION_KEY, PROGRESS_VERSION);
+    } catch (error) {
+      console.error("Could not save expedition progress.", error);
     }
   }
 
   function unlockLevelTwo() {
     if (levelTwoUnlocked) return;
     levelTwoUnlocked = true;
-    try {
-      window.localStorage.setItem(LEVEL_TWO_UNLOCK_KEY, "true");
-    } catch (error) {
-      console.error("Could not save level unlock progress.", error);
-    }
+    saveProgress();
+    updateLevelAvailability();
+  }
+
+  function unlockLevelThree() {
+    if (levelThreeUnlocked) return;
+    levelThreeUnlocked = true;
+    saveProgress();
     updateLevelAvailability();
   }
 
@@ -2547,19 +2612,36 @@
     const summary = dialogContent.querySelector("[data-result-summary]");
     const nextLevelButton = dialogContent.querySelector("[data-next-level]");
     const restartLevelButton = dialogContent.querySelector("[data-restart-level]");
+    const nextLevelIndex = selectedLevel + 1;
+    const hasNextLevel = nextLevelIndex < levels.length && isLevelUnlocked(nextLevelIndex);
+    dialogTitle.textContent = selectedLevel === levels.length - 1
+      ? "Final victory!"
+      : `${levels[selectedLevel].name} complete`;
+    nextLevelButton.hidden = !hasNextLevel;
+    if (hasNextLevel) nextLevelButton.textContent = `Continue to ${levels[nextLevelIndex].name}`;
+
     if (selectedLevel === 0) {
       summary.textContent = `The Shallows is complete in ${formatElapsedTime(displayedElapsedSeconds)}. You earned ${award} points; Open Waters is unlocked.`;
-      nextLevelButton.hidden = false;
-    } else {
+    } else if (selectedLevel === 1) {
       const speedBonus = timeBonusPoints
         ? `, including ${timeBonusPoints} speed-bonus points`
         : "";
       summary.textContent =
-        `${levels[selectedLevel].name} complete: both treasures recovered in ${formatElapsedTime(displayedElapsedSeconds)}. ` +
+        `Open Waters is complete in ${formatElapsedTime(displayedElapsedSeconds)}. Deep Island is unlocked. ` +
         `You earned ${award} points${speedBonus}.`;
-      nextLevelButton.hidden = true;
+    } else {
+      summary.textContent =
+        `Both Deep Island treasures are yours. All three charts are complete. ` +
+        `This hunt earned ${award} points; your saved expedition score is ${rewardPoints}.`;
     }
     restartLevelButton.textContent = `Replay ${levels[selectedLevel].name}`;
+  }
+
+  function isLevelUnlocked(levelIndex) {
+    if (levelIndex === 0) return true;
+    if (levelIndex === 1) return levelTwoUnlocked;
+    if (levelIndex === 2) return levelThreeUnlocked;
+    return false;
   }
 
   function playTone(frequency, duration, type = "sine", peakVolume = 0.045) {
@@ -2618,6 +2700,7 @@
     rewardPoints += FINAL_PUZZLE_REWARD;
     scoreValue.textContent = rewardPoints.toLocaleString();
     scoreAward.textContent = `+${FINAL_PUZZLE_REWARD} pts · CHAMBER SOLVED`;
+    saveProgress();
     updateObjectiveHud();
     updateFinalPuzzleControl();
     playTone(740, 0.2, "triangle", 0.04);
@@ -2693,6 +2776,7 @@
     rewardPoints += award;
     scoreValue.textContent = rewardPoints.toLocaleString();
     scoreAward.textContent = `+${award} pts`;
+    saveProgress();
     playTone(880, 0.24);
     playTone(1120, 0.32, "triangle", 0.04);
 
@@ -2716,10 +2800,19 @@
     player.moving = false;
     keys.clear();
     if (selectedLevel === 0) unlockLevelTwo();
+    else if (selectedLevel === 1) unlockLevelThree();
+    else {
+      finalVictoryAchieved = true;
+      saveProgress();
+    }
     updateObjectiveHud();
-    levelIndicator.textContent = `${levels[selectedLevel].name.toUpperCase()} · TREASURES RECOVERED`;
+    levelIndicator.textContent = selectedLevel === levels.length - 1
+      ? "DEEP ISLAND · FINAL VICTORY"
+      : `${levels[selectedLevel].name.toUpperCase()} · TREASURES RECOVERED`;
     clearMouseCourse(`ALL TREASURES FOUND · +${searchAwardPoints} POINTS`);
-    statusText.textContent = `Both treasures recovered! You earned ${searchAwardPoints} reward points.`;
+    statusText.textContent = selectedLevel === levels.length - 1
+      ? `Final victory! Both ancient treasures are yours. You earned ${searchAwardPoints} points.`
+      : `Both treasures recovered! You earned ${searchAwardPoints} reward points.`;
     resetButton.innerHTML = '<span aria-hidden="true">↻</span> Restart this level';
     bearingText.textContent = "ALL TARGETS FOUND";
     distanceText.textContent = "FOUND";
@@ -2967,10 +3060,10 @@
   canvas.addEventListener("pointerdown", (event) => {
     if (event.button !== 0 || gameScreen.hidden || found || lost) return;
     event.preventDefault();
-    canvas.focus();
     const bounds = canvas.getBoundingClientRect();
     const x = ((event.clientX - bounds.left) / bounds.width) * WORLD.width;
     const y = ((event.clientY - bounds.top) / bounds.height) * WORLD.height;
+    canvas.focus();
     setMouseCourse(x, y);
   });
 
@@ -2990,8 +3083,9 @@
   puzzleInteractButton.addEventListener("click", openFinalPuzzle);
 
   function launchLevel(levelIndex) {
-    if (levelIndex === 1 && !levelTwoUnlocked) return;
+    if (!isLevelUnlocked(levelIndex)) return;
     selectedLevel = levelIndex;
+    saveProgress();
     levelLabel.textContent = levels[selectedLevel].name.toUpperCase();
     mainMenu.hidden = true;
     gameScreen.hidden = false;
@@ -3033,6 +3127,7 @@
       const nextLevel = Number(levelButton.dataset.level);
       if (!Number.isInteger(nextLevel) || !levels[nextLevel]) return;
       selectedLevel = nextLevel;
+      saveProgress();
       levelLabel.textContent = levels[selectedLevel].name.toUpperCase();
       levelIndicator.textContent = `${levels[selectedLevel].name.toUpperCase()} · EXPEDITION IN PROGRESS`;
       dialogContent.querySelectorAll("[data-level]").forEach((button) => {
@@ -3042,9 +3137,10 @@
     }
 
     if (event.target.closest("[data-next-level]")) {
-      if (!levelTwoUnlocked) return;
+      const nextLevelIndex = selectedLevel + 1;
+      if (!isLevelUnlocked(nextLevelIndex)) return;
       menuDialog.close();
-      launchLevel(1);
+      launchLevel(nextLevelIndex);
       return;
     }
 

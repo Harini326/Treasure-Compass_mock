@@ -233,9 +233,10 @@
               <span class="level-state" data-level-state>LOCKED</span>
               <span class="level-check" aria-hidden="true">✓</span>
             </button>
-            <button class="level-option" type="button" data-level="2" aria-pressed="false">
+            <button class="level-option" type="button" data-level="2" aria-pressed="false" disabled>
               <span class="level-number">03</span>
               <span class="level-copy"><strong>Deep Island</strong><small>Ancient kingdom · final rune lock</small></span>
+              <span class="level-state" data-level-state>LOCKED</span>
               <span class="level-check" aria-hidden="true">✓</span>
             </button>
           </div>
@@ -249,7 +250,7 @@
             <li><span>03</span><p>Adjust compass accuracy to trade steadier bearings and distance estimates for a tougher search. On advanced charts, clues improve each target's compass separately.</p></li>
             <li><span>04</span><p>Find the clues to sharpen your bearing and reveal a smaller treasure search area. The Shallows has two clues; Open Waters has two for each target, and Deep Island has three for each. On advanced charts, A and B clue chains cross-link. Combine Deep Island's final clue fragments to solve the chamber's three-rune sequence.</p></li>
             <li><span>05</span><p>Open Waters and Deep Island hide two treasures at once. Follow both compass bearings and recover both chests to finish the hunt. A close signal reveals a buried chest; move in to recover it. Deep Island's treasures remain sealed until you solve the rune lock near the chamber; press <kbd>E</kbd> or use the nearby action button. Advanced islands have fast patrols, moving spike traps, and timed steam vents. A collision staggers you briefly and interrupts a plotted route; rechart around the hazard or wait for an opening.</p></li>
-            <li><span>06</span><p>Follow the objective HUD for your next step. The Shallows has a five-minute limit; Open Waters gives you six minutes to recover both treasures, with a speed bonus for each full minute left. Deep Island is untimed. On timed charts, timeout ends the hunt, so restart to try again. Your score carries across searches.</p></li>
+            <li><span>06</span><p>Follow the objective HUD for your next step. Finish The Shallows to unlock Open Waters, then recover both Open Waters treasures to unlock Deep Island. The Shallows has a five-minute limit; Open Waters gives you six minutes and a speed bonus for each full minute left. Deep Island is untimed. On timed charts, timeout ends the hunt, so restart to try again. Unlocks, final victory, score, and your last selected chart are saved in this browser.</p></li>
           </ul>
         </div>
 
@@ -273,7 +274,7 @@
         <div id="level-complete-template">
           <p class="dialog-description" data-result-summary></p>
           <div class="result-actions">
-            <button class="dialog-action" type="button" data-next-level>Continue to Open Waters</button>
+            <button class="dialog-action" type="button" data-next-level>Continue to the next island</button>
             <button class="dialog-action" type="button" data-restart-level>Replay this level</button>
             <button class="result-menu-button" type="button" data-return-menu>Return to main menu</button>
           </div>
