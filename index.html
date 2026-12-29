@@ -208,9 +208,10 @@
               <span class="level-copy"><strong>The Shallows</strong><small>Two-step hunt · hidden clues</small></span>
               <span class="level-check" aria-hidden="true">✓</span>
             </button>
-            <button class="level-option" type="button" data-level="1" aria-pressed="false">
+            <button class="level-option" type="button" data-level="1" aria-pressed="false" disabled>
               <span class="level-number">02</span>
-              <span class="level-copy"><strong>Open Waters</strong><small>A longer trek inland</small></span>
+              <span class="level-copy"><strong>Open Waters</strong><small>Complete Level 1 to unlock</small></span>
+              <span class="level-state" data-level-state>LOCKED</span>
               <span class="level-check" aria-hidden="true">✓</span>
             </button>
             <button class="level-option" type="button" data-level="2" aria-pressed="false">
@@ -228,14 +229,31 @@
             <li><span>02</span><p>Move with <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>, the arrow keys, or on-screen controls. Click or tap a clear spot on the map to chart a route.</p></li>
             <li><span>03</span><p>Adjust compass accuracy to trade a steady bearing for a tougher search. Watch the signal grow stronger as you get closer.</p></li>
             <li><span>04</span><p>Find the clues to sharpen your bearing and reveal a smaller treasure search area. The beginner chart has two hidden clues; deeper charts add a third.</p></li>
-            <li><span>05</span><p>Wind around the trees, rocks, and ruins to find the treasure. Earn a reward, with bigger bonuses for harder levels and collected clues.</p></li>
-            <li><span>06</span><p>Follow the objective HUD for your next step. The timer tracks elapsed hunt time and stops when the treasure is found; your score carries across searches.</p></li>
+            <li><span>05</span><p>Wind around the trees, rocks, and ruins to find the treasure. Earn a reward, with bigger bonuses for harder levels and collected clues; winning The Shallows unlocks Open Waters.</p></li>
+            <li><span>06</span><p>Follow the objective HUD for your next step. The Shallows timer tracks elapsed time and ends the hunt at five minutes; restart to try again. Your score carries across searches.</p></li>
           </ul>
         </div>
 
         <div id="exit-template">
           <p class="dialog-description">Browsers don't let games close a tab automatically. Close this browser tab whenever you're ready to leave the island.</p>
           <button class="dialog-action" data-exit-dismiss type="button">Back to the adventure</button>
+        </div>
+
+        <div id="level-complete-template">
+          <p class="dialog-description" data-result-summary></p>
+          <div class="result-actions">
+            <button class="dialog-action" type="button" data-next-level>Continue to Open Waters</button>
+            <button class="dialog-action" type="button" data-restart-level>Replay this level</button>
+            <button class="result-menu-button" type="button" data-return-menu>Return to main menu</button>
+          </div>
+        </div>
+
+        <div id="time-up-template">
+          <p class="dialog-description">The five-minute Shallows timer has run out. Restart the level, collect both clues, and follow the compass to the treasure.</p>
+          <div class="result-actions">
+            <button class="dialog-action" type="button" data-restart-level>Restart The Shallows</button>
+            <button class="result-menu-button" type="button" data-return-menu>Return to main menu</button>
+          </div>
         </div>
       </div>
     </main>

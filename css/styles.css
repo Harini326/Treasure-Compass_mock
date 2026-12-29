@@ -1247,12 +1247,21 @@ kbd {
   background: #fffdf7;
   cursor: pointer;
   text-align: left;
+  transition: border-color 150ms ease, background-color 150ms ease, opacity 150ms ease;
 }
 
 .level-option:hover,
 .level-option[aria-pressed="true"] {
   border-color: #789179;
   background: #f0f2e9;
+}
+
+.level-option:disabled,
+.level-option:disabled:hover {
+  border-color: #e4dfd3;
+  color: #85877d;
+  background: #f7f4ec;
+  cursor: not-allowed;
 }
 
 .level-number {
@@ -1283,9 +1292,26 @@ kbd {
 }
 
 .level-check {
-  margin-left: auto;
+  margin-left: 0;
   color: #547652;
   opacity: 0;
+}
+
+.level-state {
+  margin-left: auto;
+  color: #a36c45;
+  font-family: "DM Mono", monospace;
+  font-size: 6px;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+}
+
+.level-option:not(:disabled) .level-state {
+  color: #547652;
+}
+
+.level-option:disabled .level-check {
+  display: none;
 }
 
 .level-option[aria-pressed="true"] .level-check {
@@ -1336,6 +1362,27 @@ kbd {
   font-weight: 600;
 }
 
+.result-actions {
+  display: grid;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.result-menu-button {
+  justify-self: start;
+  padding: 5px 0;
+  border: 0;
+  color: #788174;
+  background: transparent;
+  cursor: pointer;
+  font-size: 10px;
+}
+
+.result-menu-button:focus-visible {
+  outline: 2px solid #e8bd72;
+  outline-offset: 3px;
+}
+
 .game-actions {
   display: inline-flex;
   align-items: center;
@@ -1380,6 +1427,10 @@ kbd {
   font-family: "DM Mono", monospace;
   font-size: 10px;
   font-variant-numeric: tabular-nums;
+}
+
+.expedition-timer strong.is-urgent {
+  color: #b44f39;
 }
 
 .score-award {
@@ -1561,6 +1612,7 @@ kbd {
 @media (prefers-reduced-motion: reduce) {
   .menu-button,
   .menu-button .button-arrow,
+  .level-option,
   .sound-indicator::after,
   .score-award:not(:empty) {
     transition: none;

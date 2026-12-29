@@ -18,7 +18,9 @@ Open `index.html` in a modern browser, or serve this folder with any static web 
 - Adjust compass accuracy to trade a steadier bearing and distance estimate for a more challenging search.
 - Find and walk over the hidden parchment clues. Each clue sharpens the compass, gives more precise directional guidance, strengthens the signal, and narrows the marked treasure search area.
 - **The Shallows** is a two-step clue hunt with two clues that appear as you approach, a simple main trail, and fewer static obstacles. Deeper charts add a third clue, denser obstacles, and a branching path.
-- Follow the objective HUD from clue to clue, then use the straight compass bearing to the treasure. The elapsed timer starts with each search and freezes at discovery; score is shown alongside it.
+- Follow the objective HUD from clue to clue, then use the straight compass bearing to the treasure. The Shallows has a five-minute limit; running out of time loses the search, and restart begins a fresh attempt.
+- Finding the Level 1 treasure wins the expedition and permanently unlocks Open Waters in this browser. Use the completion dialog to continue or replay the level.
+- The elapsed timer freezes at discovery or timeout; score is shown alongside it and carries across searches.
 - Discover the hidden chest to earn reward points. The score carries across searches; harder levels and collected clues increase each treasure's reward.
 - Guide the animated explorer as they turn, walk, and smoothly slow down; slide around obstacles to find a clear route.
 - Avoid the trees, rocks, and old ruins. The compass signal gets stronger as you get closer.

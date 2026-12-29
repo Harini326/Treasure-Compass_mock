@@ -59,6 +59,8 @@
   const SPEED = 178;
   const ACCELERATION = 1040;
   const FRICTION = 1420;
+  const BEGINNER_TIME_LIMIT_SECONDS = 5 * 60;
+  const LEVEL_TWO_UNLOCK_KEY = "treasure-compass.open-waters-unlocked";
   const levels = [
     { name: "The Shallows", minDistance: 150, maxDistance: 245, clueCount: 2 },
     { name: "Open Waters", minDistance: 245, maxDistance: 350, clueCount: 3 },
@@ -113,10 +115,12 @@
   let animationFrame = 0;
   let selectedLevel = 0;
   let activeObstacles = obstacles.filter((obstacle) => obstacle.beginner);
+  let levelTwoUnlocked = false;
   let soundEnabled = true;
   let audioContext = null;
   let rewardPoints = 0;
   let discoveryTime = 0;
+  let lost = false;
   let timerStartedAt = 0;
   let displayedElapsedSeconds = 0;
   let cluesFound = 0;
@@ -124,6 +128,12 @@
   let clueNoticeUntil = 0;
   let mousePath = [];
   let mouseDestination = null;
+
+  try {
+    levelTwoUnlocked = window.localStorage.getItem(LEVEL_TWO_UNLOCK_KEY) === "true";
+  } catch (error) {
+    console.error("Could not read level unlock progress.", error);
+  }
 
   function isOnIsland(x, y, padding = PLAYER_RADIUS) {
     const dx = (x - ISLAND.x) / (ISLAND.radiusX - padding);
@@ -278,7 +288,9 @@
   }
 
   function updateObjectiveHud() {
-    if (found) {
+    if (lost) {
+      objectiveText.textContent = "TIME UP · Restart to try again";
+    } else if (found) {
       objectiveText.textContent = "EXPEDITION COMPLETE · TREASURE RECOVERED";
     } else if (selectedLevel === 0) {
       const objectives = [
@@ -294,14 +306,47 @@
     }
   }
 
-  function updateTimer(time) {
-    if (found || !timerStartedAt) return;
-    const elapsedSeconds = Math.floor((time - timerStartedAt) / 1000);
-    if (elapsedSeconds === displayedElapsedSeconds) return;
-    displayedElapsedSeconds = elapsedSeconds;
+  function formatElapsedTime(elapsedSeconds) {
     const minutes = String(Math.floor(elapsedSeconds / 60)).padStart(2, "0");
     const seconds = String(elapsedSeconds % 60).padStart(2, "0");
-    timerValue.textContent = `${minutes}:${seconds}`;
+    return `${minutes}:${seconds}`;
+  }
+
+  function renderTimer(elapsedSeconds) {
+    timerValue.textContent = formatElapsedTime(elapsedSeconds);
+    timerValue.classList.toggle(
+      "is-urgent",
+      selectedLevel === 0 && elapsedSeconds >= BEGINNER_TIME_LIMIT_SECONDS - 60,
+    );
+  }
+
+  function updateTimer(time) {
+    if (found || lost || !timerStartedAt) return;
+    const elapsedSeconds = Math.max(0, Math.floor((time - timerStartedAt) / 1000));
+    if (selectedLevel === 0 && elapsedSeconds >= BEGINNER_TIME_LIMIT_SECONDS) {
+      displayedElapsedSeconds = BEGINNER_TIME_LIMIT_SECONDS;
+      renderTimer(displayedElapsedSeconds);
+      loseSearch();
+      return;
+    }
+    if (elapsedSeconds === displayedElapsedSeconds) return;
+    displayedElapsedSeconds = elapsedSeconds;
+    renderTimer(elapsedSeconds);
+  }
+
+  function loseSearch() {
+    if (found || lost) return;
+    lost = true;
+    player.vx = 0;
+    player.vy = 0;
+    player.moving = false;
+    keys.clear();
+    clearMouseCourse("TIME UP · RESTART THE SHALLOWS");
+    statusText.textContent = "Time is up. Restart The Shallows and try again.";
+    levelIndicator.textContent = "THE SHALLOWS · TIME EXPIRED";
+    resetButton.innerHTML = '<span aria-hidden="true">↻</span> Restart The Shallows';
+    updateObjectiveHud();
+    openDialog("timeUp");
   }
 
   function getSearchEstimate() {
@@ -521,6 +566,7 @@
     player.stepPhase = 0;
     player.moving = false;
     found = false;
+    lost = false;
     discoveryTime = 0;
     cluesFound = 0;
     clueMessage = "";
@@ -530,7 +576,7 @@
     });
     timerStartedAt = performance.now();
     displayedElapsedSeconds = 0;
-    timerValue.textContent = "00:00";
+    renderTimer(0);
     scoreAward.textContent = "";
     keys.clear();
     clearMouseCourse();
@@ -1518,6 +1564,8 @@
       levels: { title: "Choose your chart", id: "levels-template" },
       instructions: { title: "How to play", id: "instructions-template" },
       exit: { title: "Leaving so soon?", id: "exit-template" },
+      complete: { title: "Treasure recovered!", id: "level-complete-template" },
+      timeUp: { title: "Time's up", id: "time-up-template" },
     };
     const selection = templates[view];
     if (!selection) throw new Error(`Unknown menu dialog: ${view}`);
@@ -1528,10 +1576,51 @@
     menuDialog.showModal();
 
     if (view === "levels") {
+      updateLevelAvailability();
       dialogContent.querySelectorAll("[data-level]").forEach((button) => {
         button.setAttribute("aria-pressed", String(Number(button.dataset.level) === selectedLevel));
       });
     }
+  }
+
+  function updateLevelAvailability() {
+    const openWatersButton = dialogContent.querySelector('[data-level="1"]');
+    if (!openWatersButton) return;
+    openWatersButton.disabled = !levelTwoUnlocked;
+    const levelState = openWatersButton.querySelector("[data-level-state]");
+    if (levelState) levelState.textContent = levelTwoUnlocked ? "UNLOCKED" : "LOCKED";
+    const levelDescription = openWatersButton.querySelector(".level-copy small");
+    if (levelDescription) {
+      levelDescription.textContent = levelTwoUnlocked
+        ? "Level 1 complete · ready to play"
+        : "Complete Level 1 to unlock";
+    }
+  }
+
+  function unlockLevelTwo() {
+    if (levelTwoUnlocked) return;
+    levelTwoUnlocked = true;
+    try {
+      window.localStorage.setItem(LEVEL_TWO_UNLOCK_KEY, "true");
+    } catch (error) {
+      console.error("Could not save level unlock progress.", error);
+    }
+    updateLevelAvailability();
+  }
+
+  function showLevelResult(award) {
+    openDialog("complete");
+    const summary = dialogContent.querySelector("[data-result-summary]");
+    const nextLevelButton = dialogContent.querySelector("[data-next-level]");
+    const restartLevelButton = dialogContent.querySelector("[data-restart-level]");
+    if (selectedLevel === 0) {
+      summary.textContent = `The Shallows is complete in ${formatElapsedTime(displayedElapsedSeconds)}. You earned ${award} points; Open Waters is unlocked.`;
+      nextLevelButton.hidden = false;
+    } else {
+      summary.textContent = `${levels[selectedLevel].name} complete in ${formatElapsedTime(displayedElapsedSeconds)}. You earned ${award} points.`;
+      nextLevelButton.hidden = true;
+    }
+    restartLevelButton.textContent = `Replay ${levels[selectedLevel].name}`;
   }
 
   function playTone(frequency, duration) {
@@ -1556,6 +1645,7 @@
   }
 
   function updateReadout(time) {
+    if (found || lost) return;
     const dx = treasure.x - player.x;
     const dy = treasure.y - player.y;
     const distance = Math.hypot(dx, dy);
@@ -1587,48 +1677,49 @@
     signalBars.dataset.level = String(level);
     signalLevel.textContent = ["NONE", "FAINT", "LOW", "STRONG", "CLOSE"][level];
 
-    if (!found) {
-      if (distance < 24 + cluesFound * 4) {
-        updateTimer(time);
-        found = true;
-        discoveryTime = time;
-        player.vx = 0;
-        player.vy = 0;
-        player.moving = false;
-        keys.clear();
-        const award = 100 + selectedLevel * 50 + cluesFound * 25;
-        rewardPoints += award;
-        scoreValue.textContent = rewardPoints.toLocaleString();
-        scoreAward.textContent = `+${award} pts`;
-        updateObjectiveHud();
-        levelIndicator.textContent = `${levels[selectedLevel].name.toUpperCase()} · TREASURE RECOVERED`;
-        clearMouseCourse(`TREASURE FOUND · +${award} POINTS`);
-        statusText.textContent = `Treasure recovered! ${award} reward points earned.`;
-        resetButton.innerHTML = '<span aria-hidden="true">↻</span> Find another treasure';
-        bearingText.textContent = "TREASURE FOUND";
-        distanceText.textContent = "FOUND";
-        signalBars.dataset.level = "4";
-        signalLevel.textContent = "FOUND";
-        compassNeedle.style.transform = "rotate(0deg)";
-        playTone(880, 0.24);
-        playTone(1120, 0.32);
-      } else if (time < clueNoticeUntil) {
-        statusText.textContent = clueMessage;
-      } else if (distance < 80) {
-        statusText.textContent = `Treasure is close. Search just ${directionClues[directionIndex]} of the trail.`;
-      } else if (distance < 180) {
-        statusText.textContent = `A warm signal lies ${directionClues[directionIndex]}; follow the path toward the ruins.`;
-      } else if (distance < 300) {
-        statusText.textContent = `Faint signal ${directionClues[directionIndex]}. Stay on the old trail.`;
-      } else {
-        statusText.textContent = `Head ${directionClues[directionIndex]}; the needle leads deeper into the island.`;
-      }
+    if (distance < 24 + cluesFound * 4) {
+      updateTimer(time);
+      if (lost) return;
+      found = true;
+      discoveryTime = time;
+      player.vx = 0;
+      player.vy = 0;
+      player.moving = false;
+      keys.clear();
+      const award = 100 + selectedLevel * 50 + cluesFound * 25;
+      rewardPoints += award;
+      scoreValue.textContent = rewardPoints.toLocaleString();
+      scoreAward.textContent = `+${award} pts`;
+      if (selectedLevel === 0) unlockLevelTwo();
+      updateObjectiveHud();
+      levelIndicator.textContent = `${levels[selectedLevel].name.toUpperCase()} · TREASURE RECOVERED`;
+      clearMouseCourse(`TREASURE FOUND · +${award} POINTS`);
+      statusText.textContent = `Treasure recovered! ${award} reward points earned.`;
+      resetButton.innerHTML = '<span aria-hidden="true">↻</span> Restart this level';
+      bearingText.textContent = "TREASURE FOUND";
+      distanceText.textContent = "FOUND";
+      signalBars.dataset.level = "4";
+      signalLevel.textContent = "FOUND";
+      compassNeedle.style.transform = "rotate(0deg)";
+      playTone(880, 0.24);
+      playTone(1120, 0.32);
+      showLevelResult(award);
+    } else if (time < clueNoticeUntil) {
+      statusText.textContent = clueMessage;
+    } else if (distance < 80) {
+      statusText.textContent = `Treasure is close. Search just ${directionClues[directionIndex]} of the trail.`;
+    } else if (distance < 180) {
+      statusText.textContent = `A warm signal lies ${directionClues[directionIndex]}; follow the path toward the ruins.`;
+    } else if (distance < 300) {
+      statusText.textContent = `Faint signal ${directionClues[directionIndex]}. Stay on the old trail.`;
+    } else {
+      statusText.textContent = `Head ${directionClues[directionIndex]}; the needle leads deeper into the island.`;
     }
     lastReadoutTime = time;
   }
 
   function update(delta, time) {
-    if (found) return;
+    if (found || lost) return;
     let horizontal = 0;
     let vertical = 0;
     if (keys.has("ArrowLeft") || keys.has("a")) horizontal -= 1;
@@ -1692,8 +1783,8 @@
     const delta = previousTime ? Math.min((time - previousTime) / 1000, 0.05) : 0;
     previousTime = time;
     if (mainMenu.hidden) {
-      update(delta, time);
       updateTimer(time);
+      update(delta, time);
       draw(time);
     } else {
       drawMenuScene(time);
@@ -1718,7 +1809,7 @@
 
   window.addEventListener("keydown", (event) => {
     const key = keyAliases[event.key];
-    if (!key || gameScreen.hidden || menuDialog.open) return;
+    if (!key || gameScreen.hidden || menuDialog.open || found || lost) return;
     if (event.target === accuracySlider && key.startsWith("Arrow")) return;
     event.preventDefault();
     if (mousePath.length > 0 || mouseDestination) clearMouseCourse("KEYBOARD CONTROLS ACTIVE");
@@ -1728,11 +1819,11 @@
   window.addEventListener("keyup", (event) => {
     const key = keyAliases[event.key];
     if (key) keys.delete(key);
-    if (!found && keys.size === 0) navigationHint.textContent = defaultNavigationHint();
+    if (!found && !lost && keys.size === 0) navigationHint.textContent = defaultNavigationHint();
   });
 
   canvas.addEventListener("pointerdown", (event) => {
-    if (event.button !== 0 || gameScreen.hidden || found) return;
+    if (event.button !== 0 || gameScreen.hidden || found || lost) return;
     event.preventDefault();
     canvas.focus();
     const bounds = canvas.getBoundingClientRect();
@@ -1744,6 +1835,7 @@
   accuracySlider.addEventListener("input", () => {
     compassAccuracy = Number(accuracySlider.value) / 100;
     updateClueHud();
+    updateTimer(performance.now());
     updateReadout(performance.now());
   });
 
@@ -1754,13 +1846,18 @@
   });
   resetButton.addEventListener("click", startNewSearch);
 
-  playButton.addEventListener("click", () => {
+  function launchLevel(levelIndex) {
+    if (levelIndex === 1 && !levelTwoUnlocked) return;
+    selectedLevel = levelIndex;
+    levelLabel.textContent = levels[selectedLevel].name.toUpperCase();
     mainMenu.hidden = true;
     gameScreen.hidden = false;
     startNewSearch();
     resizeCanvas();
     menuButton.focus();
-  });
+  }
+
+  playButton.addEventListener("click", () => launchLevel(selectedLevel));
   menuButton.addEventListener("click", () => {
     keys.clear();
     clearMouseCourse();
@@ -1783,6 +1880,7 @@
   dialogContent.addEventListener("click", (event) => {
     const levelButton = event.target.closest("[data-level]");
     if (levelButton) {
+      if (levelButton.disabled) return;
       const nextLevel = Number(levelButton.dataset.level);
       if (!Number.isInteger(nextLevel) || !levels[nextLevel]) return;
       selectedLevel = nextLevel;
@@ -1792,6 +1890,27 @@
         button.setAttribute("aria-pressed", String(button === levelButton));
       });
       playTone(660, 0.08);
+    }
+
+    if (event.target.closest("[data-next-level]")) {
+      if (!levelTwoUnlocked) return;
+      menuDialog.close();
+      launchLevel(1);
+      return;
+    }
+
+    if (event.target.closest("[data-restart-level]")) {
+      menuDialog.close();
+      startNewSearch();
+      resizeCanvas();
+      canvas.focus();
+      return;
+    }
+
+    if (event.target.closest("[data-return-menu]")) {
+      menuDialog.close();
+      menuButton.click();
+      return;
     }
 
     if (event.target.closest("[data-exit-dismiss]")) menuDialog.close();
@@ -1814,13 +1933,14 @@
 
     button.addEventListener("pointerdown", (event) => {
       event.preventDefault();
+      if (found || lost) return;
       if (mousePath.length > 0 || mouseDestination) clearMouseCourse("TOUCH CONTROLS ACTIVE");
       button.setPointerCapture(event.pointerId);
       keys.add(key);
     });
     const release = () => {
       keys.delete(key);
-      if (!found && keys.size === 0) navigationHint.textContent = defaultNavigationHint();
+      if (!found && !lost && keys.size === 0) navigationHint.textContent = defaultNavigationHint();
     };
     button.addEventListener("pointerup", release);
     button.addEventListener("pointercancel", release);
