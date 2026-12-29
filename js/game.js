@@ -102,6 +102,37 @@
     { x: 515, y: 198, radius: 10, type: "cache", beginner: true },
     { x: 693, y: 286, radius: 9, type: "cache" },
   ];
+  const openWatersObstacles = [
+    { x: 160, y: 185, radius: 19, type: "tree" },
+    { x: 204, y: 145, radius: 21, type: "tree" },
+    { x: 258, y: 168, radius: 18, type: "tree" },
+    { x: 324, y: 126, radius: 21, type: "tree" },
+    { x: 384, y: 144, radius: 17, type: "tree" },
+    { x: 442, y: 111, radius: 19, type: "tree" },
+    { x: 505, y: 129, radius: 22, type: "tree" },
+    { x: 660, y: 104, radius: 21, type: "tree" },
+    { x: 780, y: 185, radius: 20, type: "tree" },
+    { x: 166, y: 373, radius: 23, type: "tree" },
+    { x: 203, y: 420, radius: 21, type: "tree" },
+    { x: 250, y: 466, radius: 22, type: "tree" },
+    { x: 312, y: 472, radius: 19, type: "tree" },
+    { x: 367, y: 458, radius: 20, type: "tree" },
+    { x: 650, y: 461, radius: 22, type: "tree" },
+    { x: 711, y: 450, radius: 24, type: "tree" },
+    { x: 782, y: 420, radius: 22, type: "tree" },
+    { x: 824, y: 365, radius: 18, type: "tree" },
+    { x: 325, y: 270, radius: 14, type: "tree" },
+    { x: 425, y: 237, radius: 14, type: "tree" },
+    { x: 593, y: 232, radius: 17, type: "tree" },
+    { x: 638, y: 250, radius: 18, type: "tree" },
+    { x: 650, y: 200, radius: 15, type: "tree" },
+    { x: 526, y: 461, radius: 17, type: "tree" },
+    { x: 235, y: 224, radius: 29, type: "temple" },
+    { x: 696, y: 147, radius: 27, type: "temple" },
+    { x: 250, y: 294, radius: 22, type: "hazard" },
+    { x: 528, y: 354, radius: 24, type: "hazard" },
+    { x: 716, y: 331, radius: 24, type: "hazard" },
+  ];
   const clues = [
     { x: 370, y: 319, radius: 9, collected: false },
     { x: 579, y: 307, radius: 9, collected: false },
@@ -557,7 +588,9 @@
   function startNewSearch() {
     activeObstacles = selectedLevel === 0
       ? obstacles.filter((obstacle) => obstacle.beginner)
-      : obstacles;
+      : selectedLevel === 1
+        ? [...obstacles, ...openWatersObstacles]
+        : obstacles;
     player.x = 435;
     player.y = 315;
     player.vx = 0;
