@@ -20,14 +20,28 @@
   const levelLabel = document.querySelector("#menu-level-label");
   const levelIndicator = document.querySelector("#level-indicator");
   const compassNeedle = document.querySelector("#compass-needle");
+  const bearingText = document.querySelector("#bearing-value");
   const statusText = document.querySelector("#game-status");
   const distanceText = document.querySelector("#distance-value");
   const signalBars = document.querySelector("#signal-bars");
   const signalLevel = document.querySelector("#signal-level");
+  const accuracySlider = document.querySelector("#accuracy-slider");
+  const accuracyValue = document.querySelector("#accuracy-value");
+  const navigationHint = document.querySelector("#map-interaction-hint");
   const resetButton = document.querySelector("#reset-button");
 
   const WORLD = { width: 960, height: 540 };
   const MENU_WORLD = { width: 1200, height: 800 };
+  const PATH_GRID = 24;
+  const PATH_COLUMNS = Math.floor(WORLD.width / PATH_GRID);
+  const PATH_ROWS = Math.floor(WORLD.height / PATH_GRID);
+  const PATH_DIRECTIONS = [
+    [-1, -1], [0, -1], [1, -1],
+    [-1, 0], [1, 0],
+    [-1, 1], [0, 1], [1, 1],
+  ];
+  const BEARING_LABELS = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
+  const CLUE_DIRECTIONS = ["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"];
   const ISLAND = { x: 480, y: 292, radiusX: 407, radiusY: 228 };
   const PLAYER_RADIUS = 12;
   const SPEED = 178;
@@ -41,6 +55,7 @@
   const keys = new Set();
   const player = { x: 435, y: 315, vx: 0, vy: 0, facing: 0, stepPhase: 0, moving: false };
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let compassAccuracy = Number(accuracySlider.value) / 100;
   const obstacles = [
     { x: 302, y: 207, radius: 22, type: "tree" },
     { x: 356, y: 172, radius: 18, type: "tree" },
@@ -82,6 +97,8 @@
   let selectedLevel = 0;
   let soundEnabled = true;
   let audioContext = null;
+  let mousePath = [];
+  let mouseDestination = null;
 
   function isOnIsland(x, y, padding = PLAYER_RADIUS) {
     const dx = (x - ISLAND.x) / (ISLAND.radiusX - padding);
@@ -100,6 +117,167 @@
   function approach(value, target, amount) {
     if (value < target) return Math.min(value + amount, target);
     return Math.max(value - amount, target);
+  }
+
+  function pathNode(id) {
+    const column = id % PATH_COLUMNS;
+    const row = Math.floor(id / PATH_COLUMNS);
+    return {
+      id,
+      column,
+      row,
+      x: (column + 0.5) * PATH_GRID,
+      y: (row + 0.5) * PATH_GRID,
+    };
+  }
+
+  function hasClearPath(start, end) {
+    const distance = Math.hypot(end.x - start.x, end.y - start.y);
+    const steps = Math.ceil(distance / (PLAYER_RADIUS * 0.65));
+    for (let step = 1; step < steps; step += 1) {
+      const fraction = step / steps;
+      const x = start.x + (end.x - start.x) * fraction;
+      const y = start.y + (end.y - start.y) * fraction;
+      if (!canStandAt(x, y)) return false;
+    }
+    return true;
+  }
+
+  function nearestWalkableNode(x, y, maxDistance, segmentStart = null) {
+    const destination = { x, y };
+    let nearest = null;
+    let nearestDistance = maxDistance;
+    const nodeCount = PATH_COLUMNS * PATH_ROWS;
+    for (let id = 0; id < nodeCount; id += 1) {
+      const node = pathNode(id);
+      const distance = Math.hypot(node.x - x, node.y - y);
+      if (distance >= nearestDistance || !canStandAt(node.x, node.y)) continue;
+      if (segmentStart && !hasClearPath(segmentStart, node)) continue;
+      nearest = node;
+      nearestDistance = distance;
+    }
+    return nearest;
+  }
+
+  function findMousePath(destination) {
+    const start = nearestWalkableNode(player.x, player.y, 100, player);
+    const end = nearestWalkableNode(destination.x, destination.y, 120);
+    if (!start || !end) return null;
+
+    const totalNodes = PATH_COLUMNS * PATH_ROWS;
+    const parents = new Int32Array(totalNodes);
+    parents.fill(-1);
+    const queue = new Int32Array(totalNodes);
+    let head = 0;
+    let tail = 0;
+    queue[tail++] = start.id;
+    parents[start.id] = start.id;
+
+    while (head < tail && parents[end.id] === -1) {
+      const current = pathNode(queue[head++]);
+      for (const [stepX, stepY] of PATH_DIRECTIONS) {
+        const column = current.column + stepX;
+        const row = current.row + stepY;
+        if (column < 0 || column >= PATH_COLUMNS || row < 0 || row >= PATH_ROWS) continue;
+        const nextId = row * PATH_COLUMNS + column;
+        if (parents[nextId] !== -1) continue;
+        const next = pathNode(nextId);
+        if (!canStandAt(next.x, next.y)) continue;
+        if (
+          stepX !== 0 &&
+          stepY !== 0 &&
+          (!canStandAt(current.x + stepX * PATH_GRID, current.y) ||
+            !canStandAt(current.x, current.y + stepY * PATH_GRID))
+        ) {
+          continue;
+        }
+        parents[nextId] = current.id;
+        queue[tail++] = nextId;
+      }
+    }
+
+    if (parents[end.id] === -1) return null;
+    const route = [];
+    for (let id = end.id; id !== start.id; id = parents[id]) route.push(pathNode(id));
+    route.push(start);
+    route.reverse();
+
+    const simplified = [route[0]];
+    let anchor = 0;
+    while (anchor < route.length - 1) {
+      let next = route.length - 1;
+      while (next > anchor + 1 && !hasClearPath(route[anchor], route[next])) next -= 1;
+      simplified.push(route[next]);
+      anchor = next;
+    }
+
+    const finalNode = simplified[simplified.length - 1];
+    if (canStandAt(destination.x, destination.y) && hasClearPath(finalNode, destination)) {
+      simplified.push(destination);
+    }
+    return simplified;
+  }
+
+  function clearMouseCourse(message = "CLICK THE MAP TO CHART A COURSE") {
+    mousePath = [];
+    mouseDestination = null;
+    navigationHint.textContent = message;
+  }
+
+  function setMouseCourse(x, y) {
+    keys.clear();
+    if (!isOnIsland(x, y)) {
+      clearMouseCourse("CHOOSE A SPOT ON THE ISLAND");
+      return;
+    }
+
+    const route = findMousePath({ x, y });
+    if (!route) {
+      clearMouseCourse("NO CLEAR ROUTE — CLICK ANOTHER SPOT");
+      return;
+    }
+    mousePath = route;
+    mouseDestination = route[route.length - 1];
+    navigationHint.textContent = "COURSE CHARTED · FOLLOW THE GOLD TRAIL";
+  }
+
+  function drawMouseCourse(time) {
+    if (mousePath.length === 0) {
+      if (!mouseDestination) return;
+      context.save();
+      context.strokeStyle = "rgb(238 196 108 / 80%)";
+      context.lineWidth = 1.7;
+      context.beginPath();
+      context.arc(mouseDestination.x, mouseDestination.y, 7, 0, Math.PI * 2);
+      context.stroke();
+      context.restore();
+      return;
+    }
+
+    context.save();
+    context.beginPath();
+    context.moveTo(player.x, player.y);
+    mousePath.forEach((point) => context.lineTo(point.x, point.y));
+    context.lineCap = "round";
+    context.lineJoin = "round";
+    context.strokeStyle = "rgb(255 244 211 / 65%)";
+    context.lineWidth = 5;
+    context.stroke();
+    context.strokeStyle = "#c77842";
+    context.lineWidth = 2;
+    context.setLineDash([5, 5]);
+    context.lineDashOffset = reducedMotion ? 0 : -time * 0.012;
+    context.stroke();
+    context.setLineDash([]);
+    context.fillStyle = "#fff0b9";
+    context.beginPath();
+    context.arc(mouseDestination.x, mouseDestination.y, 7, 0, Math.PI * 2);
+    context.fill();
+    context.fillStyle = "#a96843";
+    context.beginPath();
+    context.arc(mouseDestination.x, mouseDestination.y, 3, 0, Math.PI * 2);
+    context.fill();
+    context.restore();
   }
 
   function placeTreasure() {
@@ -135,6 +313,7 @@
     player.moving = false;
     found = false;
     keys.clear();
+    clearMouseCourse();
     placeTreasure();
     statusText.textContent = "Find your bearings, explorer.";
     resetButton.innerHTML = '<span aria-hidden="true">↻</span> Start a new search';
@@ -817,6 +996,7 @@
     context.clearRect(0, 0, WORLD.width, WORLD.height);
     drawOcean(time);
     drawIsland();
+    drawMouseCourse(time);
     const foreground = obstacles.map((obstacle) => ({ ...obstacle }));
     if (found) foreground.push({ ...treasure, type: "treasure" });
     foreground.push({ x: player.x, y: player.y, type: "player" });
@@ -1118,10 +1298,19 @@
     const dy = treasure.y - player.y;
     const distance = Math.hypot(dx, dy);
     const level = distance < 48 ? 4 : distance < 105 ? 3 : distance < 180 ? 2 : distance < 280 ? 1 : 0;
-    const direction = Math.atan2(dx, -dy) * (180 / Math.PI);
+    const trueDirection = (Math.atan2(dx, -dy) * (180 / Math.PI) + 360) % 360;
+    const deviation = reducedMotion
+      ? 0
+      : Math.sin(time * 0.0012 + distance * 0.017) * (1 - compassAccuracy) * 24;
+    const direction = (trueDirection + deviation + 360) % 360;
+    const bearing = Math.round(direction) % 360;
+    const directionIndex = Math.round(bearing / 45) % BEARING_LABELS.length;
+    const distanceStep = 1 + Math.round((1 - compassAccuracy) * 14);
+    const indicatedDistance = Math.round(distance / 4 / distanceStep) * distanceStep;
 
     compassNeedle.style.transform = `rotate(${direction}deg)`;
-    distanceText.innerHTML = `${Math.max(0, Math.round(distance / 4))} <span>m</span>`;
+    bearingText.textContent = `${BEARING_LABELS[directionIndex]} · ${String(bearing).padStart(3, "0")}°`;
+    distanceText.innerHTML = `${Math.max(0, indicatedDistance)} <span>m</span>`;
     signalBars.dataset.level = String(level);
     signalLevel.textContent = ["NONE", "FAINT", "LOW", "STRONG", "CLOSE"][level];
 
@@ -1132,15 +1321,18 @@
         player.vy = 0;
         player.moving = false;
         keys.clear();
+        clearMouseCourse("TREASURE FOUND · START A NEW SEARCH");
         statusText.textContent = "You found the treasure!";
         resetButton.innerHTML = '<span aria-hidden="true">↻</span> Find another treasure';
         playTone(880, 0.24);
-      } else if (distance < 90) {
-        statusText.textContent = "You’re almost on top of it!";
+      } else if (distance < 80) {
+        statusText.textContent = `Treasure is close. Search just ${CLUE_DIRECTIONS[directionIndex]} of the trail.`;
       } else if (distance < 180) {
-        statusText.textContent = "The signal is getting stronger.";
+        statusText.textContent = `A warm signal lies ${CLUE_DIRECTIONS[directionIndex]}; follow the path toward the ruins.`;
+      } else if (distance < 300) {
+        statusText.textContent = `Faint signal ${CLUE_DIRECTIONS[directionIndex]}. Stay on the old trail.`;
       } else {
-        statusText.textContent = "Follow the needle, explorer.";
+        statusText.textContent = `Head ${CLUE_DIRECTIONS[directionIndex]}; the needle leads deeper into the island.`;
       }
     }
     lastReadoutTime = time;
@@ -1154,6 +1346,23 @@
     if (keys.has("ArrowRight") || keys.has("d")) horizontal += 1;
     if (keys.has("ArrowUp") || keys.has("w")) vertical -= 1;
     if (keys.has("ArrowDown") || keys.has("s")) vertical += 1;
+
+    if (horizontal === 0 && vertical === 0 && mousePath.length > 0) {
+      while (mousePath.length > 0) {
+        const waypoint = mousePath[0];
+        const distanceToWaypoint = Math.hypot(waypoint.x - player.x, waypoint.y - player.y);
+        if (distanceToWaypoint >= 8) break;
+        mousePath.shift();
+      }
+      if (mousePath.length > 0) {
+        const waypoint = mousePath[0];
+        const distanceToWaypoint = Math.hypot(waypoint.x - player.x, waypoint.y - player.y);
+        horizontal = (waypoint.x - player.x) / distanceToWaypoint;
+        vertical = (waypoint.y - player.y) / distanceToWaypoint;
+      } else {
+        navigationHint.textContent = "DESTINATION REACHED · CLICK FOR ANOTHER";
+      }
+    }
 
     const inputLength = Math.hypot(horizontal, vertical);
     const targetVelocityX = inputLength ? horizontal / inputLength * SPEED : 0;
@@ -1219,13 +1428,32 @@
   window.addEventListener("keydown", (event) => {
     const key = keyAliases[event.key];
     if (!key || gameScreen.hidden || menuDialog.open) return;
+    if (event.target === accuracySlider && key.startsWith("Arrow")) return;
     event.preventDefault();
+    if (mousePath.length > 0 || mouseDestination) clearMouseCourse("KEYBOARD CONTROLS ACTIVE");
     keys.add(key);
   });
 
   window.addEventListener("keyup", (event) => {
     const key = keyAliases[event.key];
     if (key) keys.delete(key);
+    if (!found && keys.size === 0) navigationHint.textContent = "CLICK THE MAP TO CHART A COURSE";
+  });
+
+  canvas.addEventListener("pointerdown", (event) => {
+    if (event.button !== 0 || gameScreen.hidden || found) return;
+    event.preventDefault();
+    canvas.focus();
+    const bounds = canvas.getBoundingClientRect();
+    const x = ((event.clientX - bounds.left) / bounds.width) * WORLD.width;
+    const y = ((event.clientY - bounds.top) / bounds.height) * WORLD.height;
+    setMouseCourse(x, y);
+  });
+
+  accuracySlider.addEventListener("input", () => {
+    compassAccuracy = Number(accuracySlider.value) / 100;
+    accuracyValue.textContent = `${accuracySlider.value}%`;
+    updateReadout(performance.now());
   });
 
   window.addEventListener("blur", () => keys.clear());
@@ -1244,6 +1472,7 @@
   });
   menuButton.addEventListener("click", () => {
     keys.clear();
+    clearMouseCourse();
     gameScreen.hidden = true;
     mainMenu.hidden = false;
     resizeMenuCanvas();
@@ -1294,16 +1523,21 @@
 
     button.addEventListener("pointerdown", (event) => {
       event.preventDefault();
+      if (mousePath.length > 0 || mouseDestination) clearMouseCourse("TOUCH CONTROLS ACTIVE");
       button.setPointerCapture(event.pointerId);
       keys.add(key);
     });
-    const release = () => keys.delete(key);
+    const release = () => {
+      keys.delete(key);
+      if (!found && keys.size === 0) navigationHint.textContent = "CLICK THE MAP TO CHART A COURSE";
+    };
     button.addEventListener("pointerup", release);
     button.addEventListener("pointercancel", release);
     button.addEventListener("lostpointercapture", release);
   });
 
   levelLabel.textContent = levels[selectedLevel].name.toUpperCase();
+  accuracyValue.textContent = `${accuracySlider.value}%`;
   resizeMenuCanvas();
   animationFrame = window.requestAnimationFrame(frame);
 

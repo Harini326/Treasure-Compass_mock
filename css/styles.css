@@ -184,15 +184,25 @@ h1 span {
   display: block;
   width: 100%;
   aspect-ratio: 960 / 540;
+  cursor: crosshair;
+  touch-action: none;
+}
+
+#game-canvas:focus-visible {
+  outline: 2px solid var(--orange);
+  outline-offset: -3px;
 }
 
 .map-stamp,
-.map-coordinates {
+.map-coordinates,
+.map-interaction-hint {
   position: absolute;
   color: rgb(44 74 66 / 62%);
   font-size: 8px;
   line-height: 1.6;
   pointer-events: none;
+  font-family: "DM Mono", monospace;
+  letter-spacing: 0.1em;
 }
 
 .map-stamp {
@@ -205,6 +215,14 @@ h1 span {
   bottom: 13px;
   left: 18px;
   font-size: 7px;
+}
+
+.map-interaction-hint {
+  right: 18px;
+  bottom: 13px;
+  color: rgb(248 241 220 / 90%);
+  font-size: 7px;
+  text-shadow: 0 1px 4px rgb(35 66 59 / 65%);
 }
 
 .game-panel {
@@ -327,6 +345,27 @@ h1 span {
   font-size: 8px;
 }
 
+.readout-copy {
+  min-width: 0;
+  flex: 1;
+}
+
+.compass-heading,
+.accuracy-control {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+}
+
+.bearing-value {
+  color: #657c61;
+  font-family: "DM Mono", monospace;
+  font-size: 8px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
 .readout-copy > p {
   max-width: 220px;
   min-height: 18px;
@@ -340,6 +379,33 @@ h1 span {
   display: flex;
   align-items: center;
   gap: 6px;
+}
+
+.accuracy-control {
+  margin-top: 6px;
+  color: #898b7d;
+  font-family: "DM Mono", monospace;
+  font-size: 6px;
+  letter-spacing: 0.08em;
+}
+
+.accuracy-control output {
+  color: var(--green);
+  font-size: 7px;
+}
+
+.accuracy-slider {
+  display: block;
+  width: 100%;
+  height: 12px;
+  margin: 1px 0 0;
+  accent-color: #a96843;
+  cursor: pointer;
+}
+
+.accuracy-slider:focus-visible {
+  outline: 2px solid var(--orange);
+  outline-offset: 2px;
 }
 
 .signal-label,
@@ -553,6 +619,12 @@ kbd {
     font-size: 6px;
   }
 
+  .map-interaction-hint {
+    right: 9px;
+    bottom: 7px;
+    font-size: 5px;
+  }
+
   .game-panel {
     grid-template-columns: minmax(0, 1fr) 1px minmax(88px, 0.48fr);
     padding: 12px;
@@ -612,6 +684,10 @@ kbd {
   .readout-copy > p {
     max-width: 145px;
     font-size: 10px;
+  }
+
+  .bearing-value {
+    font-size: 7px;
   }
 
   .distance-readout {

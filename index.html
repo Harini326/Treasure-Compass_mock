@@ -105,9 +105,10 @@
             </div>
 
             <div class="map-frame">
-              <canvas id="game-canvas" aria-label="Island map. Use the arrow keys or WASD to explore.">
+              <canvas id="game-canvas" tabindex="0" aria-label="Island map. Click or tap a clear spot to chart a course, or use the arrow keys or WASD.">
                 Your browser does not support the canvas needed to play this game.
               </canvas>
+              <div class="map-interaction-hint" id="map-interaction-hint" aria-live="polite">CLICK THE MAP TO CHART A COURSE</div>
               <div class="map-stamp" aria-hidden="true">UNCHARTED<br>WATERS</div>
               <div class="map-coordinates" aria-hidden="true">27° 18' N &nbsp; 82° 31' W</div>
             </div>
@@ -126,7 +127,10 @@
                   <span class="compass-pivot"></span>
                 </div>
                 <div class="readout-copy">
-                  <span class="panel-label">YOUR COMPASS</span>
+                  <div class="compass-heading">
+                    <span class="panel-label">YOUR COMPASS</span>
+                    <span class="bearing-value" id="bearing-value">N · 000°</span>
+                  </div>
                   <p id="game-status" aria-live="polite">Find your bearings, explorer.</p>
                   <div class="signal-row" aria-label="Compass signal strength">
                     <span class="signal-label">SIGNAL</span>
@@ -135,6 +139,11 @@
                     </span>
                     <span class="signal-level" id="signal-level">—</span>
                   </div>
+                  <label class="accuracy-control" for="accuracy-slider">
+                    <span>COMPASS ACCURACY</span>
+                    <output id="accuracy-value" for="accuracy-slider">80%</output>
+                  </label>
+                  <input id="accuracy-slider" class="accuracy-slider" type="range" min="30" max="100" step="10" value="80" aria-label="Compass accuracy">
                 </div>
               </div>
 
@@ -202,9 +211,9 @@
           <p class="dialog-description">A little patience, a good compass, and steady feet are all you need.</p>
           <ul class="instruction-list">
             <li><span>01</span><p>Follow the compass needle. It always points toward the hidden treasure.</p></li>
-            <li><span>02</span><p>Move with <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>, the arrow keys, or the on-screen controls.</p></li>
-            <li><span>03</span><p>Watch the signal grow stronger as you get closer. Find the treasure to finish your search.</p></li>
-            <li><span>04</span><p>Wind around the trees and rocks. You can start a new search whenever you like.</p></li>
+            <li><span>02</span><p>Move with <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>, the arrow keys, or on-screen controls. Click or tap a clear spot on the map to chart a route.</p></li>
+            <li><span>03</span><p>Adjust compass accuracy to trade a steady bearing for a tougher search. Watch the signal grow stronger as you get closer.</p></li>
+            <li><span>04</span><p>Wind around the trees, rocks, and ruins. Find the treasure to finish your search.</p></li>
           </ul>
         </div>
 
