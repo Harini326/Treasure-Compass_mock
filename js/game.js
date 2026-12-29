@@ -29,15 +29,17 @@
   const WORLD = { width: 960, height: 540 };
   const MENU_WORLD = { width: 1200, height: 800 };
   const ISLAND = { x: 480, y: 292, radiusX: 407, radiusY: 228 };
-  const PLAYER_RADIUS = 10;
+  const PLAYER_RADIUS = 12;
   const SPEED = 178;
+  const ACCELERATION = 1040;
+  const FRICTION = 1420;
   const levels = [
     { name: "The Shallows", minDistance: 150, maxDistance: 245 },
     { name: "Open Waters", minDistance: 245, maxDistance: 350 },
     { name: "Deep Island", minDistance: 350, maxDistance: 470 },
   ];
   const keys = new Set();
-  const player = { x: 435, y: 315 };
+  const player = { x: 435, y: 315, vx: 0, vy: 0, facing: 0, stepPhase: 0, moving: false };
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const obstacles = [
     { x: 302, y: 207, radius: 22, type: "tree" },
@@ -68,6 +70,8 @@
     { x: 585, y: 430, radius: 15, type: "rock" },
     { x: 515, y: 198, radius: 31, type: "ruins" },
     { x: 693, y: 286, radius: 23, type: "ruins" },
+    { x: 515, y: 198, radius: 10, type: "cache" },
+    { x: 693, y: 286, radius: 9, type: "cache" },
   ];
 
   let treasure = { x: 700, y: 315 };
@@ -91,6 +95,11 @@
       const minimumDistance = obstacle.radius + PLAYER_RADIUS;
       return Math.hypot(x - obstacle.x, y - obstacle.y) >= minimumDistance;
     });
+  }
+
+  function approach(value, target, amount) {
+    if (value < target) return Math.min(value + amount, target);
+    return Math.max(value - amount, target);
   }
 
   function placeTreasure() {
@@ -119,6 +128,11 @@
   function startNewSearch() {
     player.x = 435;
     player.y = 315;
+    player.vx = 0;
+    player.vy = 0;
+    player.facing = 0;
+    player.stepPhase = 0;
+    player.moving = false;
     found = false;
     keys.clear();
     placeTreasure();
@@ -523,48 +537,160 @@
     context.restore();
   }
 
+  function drawRelicChest(x, y, radius) {
+    context.save();
+    context.translate(x, y);
+    context.scale(radius / 10, radius / 10);
+
+    context.fillStyle = "rgb(51 49 38 / 25%)";
+    context.beginPath();
+    context.ellipse(1, 7, 14, 5, 0, 0, Math.PI * 2);
+    context.fill();
+
+    context.fillStyle = "#62472e";
+    context.fillRect(-11, -1, 22, 10);
+    context.fillStyle = "#ae7840";
+    context.fillRect(-9, 1, 18, 7);
+    context.fillStyle = "#d0a75f";
+    context.fillRect(-11, 2, 22, 2);
+    context.fillRect(-2, -1, 4, 10);
+
+    context.fillStyle = "#664a30";
+    context.beginPath();
+    context.moveTo(-11, -2);
+    context.lineTo(-9, -8);
+    context.quadraticCurveTo(0, -13, 9, -8);
+    context.lineTo(11, -2);
+    context.closePath();
+    context.fill();
+    context.fillStyle = "#bd8b4b";
+    context.beginPath();
+    context.moveTo(-8, -3);
+    context.lineTo(-7, -7);
+    context.quadraticCurveTo(0, -10, 7, -7);
+    context.lineTo(8, -3);
+    context.closePath();
+    context.fill();
+
+    context.fillStyle = "#66724e";
+    context.beginPath();
+    context.ellipse(-8, 7, 4, 1.5, -0.3, 0, Math.PI * 2);
+    context.ellipse(9, -1, 3, 1.2, 0.2, 0, Math.PI * 2);
+    context.fill();
+    context.restore();
+  }
+
   function drawPlayer(time) {
+    const stride = player.moving ? Math.sin(player.stepPhase) * 2.2 : 0;
+    const bob = player.moving ? Math.abs(Math.sin(player.stepPhase * 0.5)) * 0.7 : Math.sin(time * 0.002) * 0.25;
     context.save();
     context.translate(player.x, player.y);
-    context.rotate(Math.sin(time * 0.002) * 0.045);
+    context.rotate(player.facing);
+    context.scale(1.12, 1.12);
 
-    context.fillStyle = "rgb(45 56 48 / 22%)";
+    context.fillStyle = "rgb(40 48 38 / 31%)";
     context.beginPath();
-    context.ellipse(2, 8, 14, 7, 0, 0, Math.PI * 2);
+    context.ellipse(1, 7, 10.5, 5.5, -0.12, 0, Math.PI * 2);
     context.fill();
 
-    context.fillStyle = "#f3ead4";
-    context.strokeStyle = "#385445";
-    context.lineWidth = 1.5;
+    context.translate(0, -bob);
+    context.strokeStyle = player.moving ? "rgb(255 232 170 / 78%)" : "rgb(255 244 211 / 57%)";
+    context.lineWidth = 0.9;
     context.beginPath();
-    context.moveTo(0, -13);
-    context.lineTo(10, 8);
-    context.lineTo(0, 5);
-    context.lineTo(-10, 8);
+    context.ellipse(0, -1, 8.2, 12.3, 0, 0, Math.PI * 2);
+    context.stroke();
+
+    context.fillStyle = "#624d35";
+    context.strokeStyle = "#423a2e";
+    context.lineWidth = 0.8;
+    context.beginPath();
+    context.roundRect(-5, -2, 10, 11, 3);
+    context.fill();
+    context.stroke();
+    context.fillStyle = "#c77842";
+    context.fillRect(-4, 0, 8, 6);
+    context.fillStyle = "#f0d18a";
+    context.fillRect(-1, 1, 2, 2);
+
+    context.lineCap = "round";
+    context.strokeStyle = "#514538";
+    context.lineWidth = 3.1;
+    context.beginPath();
+    context.moveTo(-2.8, 4);
+    context.lineTo(-3.5 + stride, 8);
+    context.moveTo(2.8, 4);
+    context.lineTo(3.5 - stride, 8);
+    context.stroke();
+
+    context.fillStyle = "#403c32";
+    context.beginPath();
+    context.ellipse(-3.5 + stride, 8.2, 2.8, 1.5, -0.16, 0, Math.PI * 2);
+    context.ellipse(3.5 - stride, 8.2, 2.8, 1.5, 0.16, 0, Math.PI * 2);
+    context.fill();
+
+    context.strokeStyle = "#d7a06b";
+    context.lineWidth = 2.6;
+    context.beginPath();
+    context.moveTo(-4.2, -0.3);
+    context.lineTo(-6.1 - stride * 0.55, 3.5);
+    context.moveTo(4.2, -0.3);
+    context.lineTo(6.1 + stride * 0.55, 3.5);
+    context.stroke();
+
+    context.fillStyle = "#d7a85e";
+    context.strokeStyle = "#654a31";
+    context.lineWidth = 1.2;
+    context.beginPath();
+    context.moveTo(-4.7, -2.1);
+    context.quadraticCurveTo(-5.8, -0.2, -4.8, 4.8);
+    context.quadraticCurveTo(0, 7.4, 4.8, 4.8);
+    context.quadraticCurveTo(5.8, -0.2, 4.7, -2.1);
+    context.quadraticCurveTo(0, -4.1, -4.7, -2.1);
     context.closePath();
     context.fill();
     context.stroke();
 
-    context.fillStyle = "#d77745";
+    context.fillStyle = "#b94f35";
     context.beginPath();
-    context.moveTo(0, -9);
-    context.lineTo(7, 5);
-    context.lineTo(0, 3);
+    context.moveTo(-2.7, -2.8);
+    context.lineTo(0, 0.8);
+    context.lineTo(2.7, -2.8);
     context.closePath();
     context.fill();
 
-    context.strokeStyle = "#f8f1dc";
-    context.lineWidth = 1;
+    context.fillStyle = "#e2a877";
     context.beginPath();
-    context.moveTo(0, -8);
-    context.lineTo(0, 2);
+    context.arc(0, -6.7, 3.2, 0, Math.PI * 2);
+    context.fill();
+    context.strokeStyle = "#754e3d";
+    context.lineWidth = 0.8;
     context.stroke();
+
+    context.fillStyle = "#544330";
+    context.beginPath();
+    context.ellipse(0, -8.1, 6.2, 2.4, 0, 0, Math.PI * 2);
+    context.fill();
+    context.fillStyle = "#b18b55";
+    context.beginPath();
+    context.ellipse(0, -9.4, 3.5, 2.6, -0.08, 0, Math.PI * 2);
+    context.fill();
+    context.strokeStyle = "#69533a";
+    context.lineWidth = 0.7;
+    context.beginPath();
+    context.ellipse(-0.5, -10, 2.3, 1.2, -0.08, Math.PI, Math.PI * 1.85);
+    context.stroke();
+
+    context.fillStyle = "rgb(255 244 208 / 76%)";
+    context.beginPath();
+    context.arc(-1, -10, 0.8, 0, Math.PI * 2);
+    context.fill();
     context.restore();
   }
 
   function drawTreasure(time) {
     context.save();
     context.translate(treasure.x, treasure.y);
+    const phase = reducedMotion ? 0 : time;
     const pulse = reducedMotion ? 0 : Math.sin(time * 0.004) * 3;
     const glow = context.createRadialGradient(0, -3, 3, 0, -3, 34 + pulse);
     glow.addColorStop(0, "rgb(255 225 142 / 52%)");
@@ -630,10 +756,10 @@
 
     context.fillStyle = "#fff0b9";
     for (let spark = 0; spark < 4; spark += 1) {
-      const angle = time * 0.0004 + spark * Math.PI / 2;
+      const angle = phase * 0.0004 + spark * Math.PI / 2;
       const x = Math.cos(angle) * (24 + pulse);
       const y = -8 + Math.sin(angle) * 20;
-      context.globalAlpha = 0.5 + (Math.sin(time * 0.004 + spark) + 1) * 0.25;
+      context.globalAlpha = reducedMotion ? 0.72 : 0.5 + (Math.sin(phase * 0.004 + spark) + 1) * 0.25;
       context.beginPath();
       context.arc(x, y, spark % 2 ? 1 : 1.6, 0, Math.PI * 2);
       context.fill();
@@ -699,6 +825,7 @@
       if (object.type === "tree") drawTree(object.x, object.y, object.radius);
       else if (object.type === "rock") drawRock(object.x, object.y, object.radius);
       else if (object.type === "ruins") drawRuins(object.x, object.y, object.radius);
+      else if (object.type === "cache") drawRelicChest(object.x, object.y, object.radius);
       else if (object.type === "treasure") drawTreasure(time);
       else drawPlayer(time);
     });
@@ -1001,6 +1128,10 @@
     if (!found) {
       if (distance < 24) {
         found = true;
+        player.vx = 0;
+        player.vy = 0;
+        player.moving = false;
+        keys.clear();
         statusText.textContent = "You found the treasure!";
         resetButton.innerHTML = '<span aria-hidden="true">↻</span> Find another treasure';
         playTone(880, 0.24);
@@ -1024,13 +1155,36 @@
     if (keys.has("ArrowUp") || keys.has("w")) vertical -= 1;
     if (keys.has("ArrowDown") || keys.has("s")) vertical += 1;
 
-    if (horizontal || vertical) {
-      const length = Math.hypot(horizontal, vertical);
-      const step = SPEED * delta / length;
-      const nextX = player.x + horizontal * step;
-      const nextY = player.y + vertical * step;
-      if (canStandAt(nextX, player.y)) player.x = nextX;
-      if (canStandAt(player.x, nextY)) player.y = nextY;
+    const inputLength = Math.hypot(horizontal, vertical);
+    const targetVelocityX = inputLength ? horizontal / inputLength * SPEED : 0;
+    const targetVelocityY = inputLength ? vertical / inputLength * SPEED : 0;
+    const adjustment = (inputLength ? ACCELERATION : FRICTION) * delta;
+    player.vx = approach(player.vx, targetVelocityX, adjustment);
+    player.vy = approach(player.vy, targetVelocityY, adjustment);
+
+    const previousX = player.x;
+    const previousY = player.y;
+    const nextX = player.x + player.vx * delta;
+    const nextY = player.y + player.vy * delta;
+    if (canStandAt(nextX, player.y)) player.x = nextX;
+    else player.vx = 0;
+    if (canStandAt(player.x, nextY)) player.y = nextY;
+    else player.vy = 0;
+
+    const speed = Math.hypot(player.vx, player.vy);
+    player.moving = speed > 9;
+    const distanceMoved = Math.hypot(player.x - previousX, player.y - previousY);
+    if (distanceMoved > 0) player.stepPhase += distanceMoved * 0.09;
+
+    const facingX = player.moving ? player.vx : horizontal;
+    const facingY = player.moving ? player.vy : vertical;
+    if (facingX || facingY) {
+      const targetFacing = Math.atan2(facingY, facingX) + Math.PI / 2;
+      const facingDelta = Math.atan2(
+        Math.sin(targetFacing - player.facing),
+        Math.cos(targetFacing - player.facing),
+      );
+      player.facing += facingDelta * Math.min(1, delta * 12);
     }
     if (time - lastReadoutTime > 100) updateReadout(time);
   }
