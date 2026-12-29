@@ -3,7 +3,7 @@
 A small, responsive treasure-hunting game built with HTML, CSS, and the Canvas API. No dependencies or build step are required.
 
 The main menu features an illustrated island scene, selectable difficulty levels, instructions, and a sound toggle.
-The canvas maps use level-specific terrain, dense forests, ancient temples, branching pathways, quicksand hazards, relic chests, sea glints, and fireflies. Open Waters animates its trail markers and temple motes, and its compass glow strengthens as treasure signals grow stronger.
+The canvas maps use level-specific terrain, dense forests, ancient temples, branching pathways, quicksand hazards, relic chests, sea glints, and fireflies. Open Waters animates its trail markers and temple motes, and its compass glow strengthens as treasure signals grow stronger. Deep Island is a dramatic ancient kingdom with monumental temples, a sealed hidden chamber, and a cascading waterfall.
 
 ## Run the game
 
@@ -19,7 +19,7 @@ Open `index.html` in a modern browser, or serve this folder with any static web 
 - Find and walk over the hidden parchment clues. Each clue sharpens that treasure's compass bearing, improves its distance estimate and signal, and narrows its marked search area.
 - **The Shallows** is a two-step clue hunt with two clues that appear as you approach, a simple main trail, and fewer static obstacles. Complete it within five minutes to unlock Open Waters.
 - **Open Waters** and **Deep Island** are advanced hunts with two simultaneous treasures and twin compass bearings. Open Waters features dense forests, ancient temples, branching trails, and quicksand bogs. Both advanced islands add roaming sentinels, moving spike traps, and timed steam vents. Hazards block movement without deducting score; wait for an opening or find another route.
-- **Deep Island** has two treasures, three clues for each, and a denser obstacle layout for a tougher search.
+- **Deep Island** has two treasures, three clues for each, a denser obstacle layout, and a waterfall that blocks the route. Temple portals and the hidden chamber glow as you explore.
 - Follow the objective HUD from clue to clue, then use the straight compass bearing to the treasure. The Shallows has a five-minute limit; Open Waters has six minutes to recover both treasures; Deep Island is untimed. Running out of time ends a timed search, and restart begins a fresh attempt.
 - Finding the Level 1 treasure wins the expedition and saves the Open Waters unlock in this browser. Use the completion dialog to continue or replay the level.
 - The elapsed timer freezes at discovery or timeout; score is shown alongside it and carries across searches.

@@ -138,6 +138,16 @@
     { x: 528, y: 354, radius: 24, type: "hazard" },
     { x: 716, y: 331, radius: 24, type: "hazard" },
   ];
+  const deepIslandObstacles = [
+    { x: 445, y: 122, radius: 23, type: "temple" },
+    { x: 625, y: 250, radius: 23, type: "temple" },
+    { x: 520, y: 360, radius: 18, type: "chamber" },
+    { x: 250, y: 112, radius: 11, type: "waterfall" },
+    { x: 250, y: 132, radius: 11, type: "waterfall" },
+    { x: 250, y: 152, radius: 11, type: "waterfall" },
+    { x: 250, y: 172, radius: 11, type: "waterfall" },
+    { x: 250, y: 192, radius: 11, type: "waterfall" },
+  ];
   const movingHazardRoutes = [
     { type: "enemy", radius: 11, from: { x: 300, y: 350 }, to: { x: 350, y: 350 }, period: 6200 },
     { type: "enemy", radius: 11, from: { x: 590, y: 310 }, to: { x: 650, y: 310 }, period: 7600, offset: 0.37 },
@@ -746,7 +756,7 @@
       ? obstacles.filter((obstacle) => obstacle.beginner)
       : selectedLevel === 1
         ? [...obstacles, ...openWatersObstacles]
-        : obstacles;
+        : [...obstacles, ...deepIslandObstacles];
     activeDynamicObstacles = selectedLevel === 0
       ? []
       : movingHazardRoutes.map((route) => ({
@@ -912,9 +922,11 @@
 
     const grass = context.createRadialGradient(-95, -90, 35, 0, 0, 470);
     const denseJungle = selectedLevel === 1;
-    grass.addColorStop(0, denseJungle ? "#9dab7d" : "#a9b88a");
-    grass.addColorStop(0.65, denseJungle ? "#849a6e" : "#94aa7d");
-    grass.addColorStop(1, denseJungle ? "#6d8863" : "#819a70");
+    const deepKingdom = selectedLevel === 2;
+    const animatedTrails = denseJungle || deepKingdom;
+    grass.addColorStop(0, denseJungle ? "#9dab7d" : deepKingdom ? "#a59b76" : "#a9b88a");
+    grass.addColorStop(0.65, denseJungle ? "#849a6e" : deepKingdom ? "#76856a" : "#94aa7d");
+    grass.addColorStop(1, denseJungle ? "#6d8863" : deepKingdom ? "#485b4c" : "#819a70");
     context.fillStyle = grass;
     context.beginPath();
     context.ellipse(0, 0, ISLAND.radiusX, ISLAND.radiusY, 0, 0, Math.PI * 2);
@@ -926,9 +938,15 @@
     context.clip();
 
     const canopyShade = context.createLinearGradient(-230, -210, 240, 210);
-    canopyShade.addColorStop(0, denseJungle ? "rgb(147 164 108 / 24%)" : "rgb(187 190 139 / 31%)");
+    canopyShade.addColorStop(
+      0,
+      denseJungle ? "rgb(147 164 108 / 24%)" : deepKingdom ? "rgb(223 185 103 / 24%)" : "rgb(187 190 139 / 31%)",
+    );
     canopyShade.addColorStop(0.5, "rgb(130 158 111 / 0%)");
-    canopyShade.addColorStop(1, denseJungle ? "rgb(30 69 48 / 38%)" : "rgb(48 91 67 / 28%)");
+    canopyShade.addColorStop(
+      1,
+      denseJungle ? "rgb(30 69 48 / 38%)" : deepKingdom ? "rgb(17 38 34 / 52%)" : "rgb(48 91 67 / 28%)",
+    );
     context.fillStyle = canopyShade;
     context.fillRect(-420, -240, 840, 480);
 
@@ -1011,7 +1029,7 @@
     context.strokeStyle = "rgb(248 236 200 / 68%)";
     context.lineWidth = 1.3;
     context.setLineDash([2, 8]);
-    context.lineDashOffset = denseJungle && !reducedMotion ? -time * 0.008 : 0;
+    context.lineDashOffset = animatedTrails && !reducedMotion ? -time * 0.008 : 0;
     context.beginPath();
     context.moveTo(-365, 45);
     context.bezierCurveTo(-280, 5, -225, 80, -147, 22);
@@ -1030,7 +1048,7 @@
       context.strokeStyle = "rgb(248 236 200 / 68%)";
       context.lineWidth = 1.3;
       context.setLineDash([2, 8]);
-      context.lineDashOffset = denseJungle && !reducedMotion ? -time * 0.008 : 0;
+      context.lineDashOffset = animatedTrails && !reducedMotion ? -time * 0.008 : 0;
       context.beginPath();
       context.moveTo(-118, 211);
       context.bezierCurveTo(-105, 142, -18, 137, -7, 71);
@@ -1071,6 +1089,35 @@
         context.bezierCurveTo(-184, 95, -146, 41, -59, 28);
         context.bezierCurveTo(26, 16, 41, 80, 106, 71);
         context.bezierCurveTo(173, 62, 225, 10, 338, -24);
+      });
+    }
+    if (deepKingdom) {
+      const drawRoyalTrail = (route) => {
+        context.strokeStyle = "rgb(121 91 60 / 34%)";
+        context.lineWidth = 12;
+        context.beginPath();
+        route();
+        context.stroke();
+        context.strokeStyle = "rgb(255 222 155 / 80%)";
+        context.lineWidth = 1.5;
+        context.setLineDash([2, 7]);
+        context.lineDashOffset = reducedMotion ? 0 : -time * 0.01;
+        context.beginPath();
+        route();
+        context.stroke();
+        context.setLineDash([]);
+      };
+      drawRoyalTrail(() => {
+        context.moveTo(-350, -114);
+        context.bezierCurveTo(-266, -161, -166, -125, -35, -170);
+      });
+      drawRoyalTrail(() => {
+        context.moveTo(352, -114);
+        context.bezierCurveTo(270, -151, 229, -61, 145, -42);
+      });
+      drawRoyalTrail(() => {
+        context.moveTo(-350, 122);
+        context.bezierCurveTo(-231, 201, -132, 109, 40, 68);
       });
     }
 
@@ -1260,6 +1307,7 @@
 
   function drawTemple(x, y, radius) {
     context.save();
+    const deepKingdom = selectedLevel === 2;
     context.translate(x, y);
     context.scale(radius / 29, radius / 29);
 
@@ -1269,9 +1317,9 @@
     context.fill();
 
     const stone = context.createLinearGradient(-30, -25, 30, 25);
-    stone.addColorStop(0, "#e0c99a");
-    stone.addColorStop(0.5, "#b19a70");
-    stone.addColorStop(1, "#716b50");
+    stone.addColorStop(0, deepKingdom ? "#f1d18b" : "#e0c99a");
+    stone.addColorStop(0.5, deepKingdom ? "#a98553" : "#b19a70");
+    stone.addColorStop(1, deepKingdom ? "#514b3b" : "#716b50");
     context.fillStyle = stone;
     context.beginPath();
     context.moveTo(-29, -16);
@@ -1288,20 +1336,38 @@
     context.lineWidth = 1.5;
     context.stroke();
 
-    context.fillStyle = "#a18b65";
+    context.fillStyle = deepKingdom ? "#86663f" : "#a18b65";
     context.fillRect(-21, -17, 42, 34);
-    context.strokeStyle = "rgb(230 210 165 / 66%)";
+    context.strokeStyle = deepKingdom ? "rgb(246 210 126 / 82%)" : "rgb(230 210 165 / 66%)";
     context.lineWidth = 1;
     context.strokeRect(-21, -17, 42, 34);
 
-    context.fillStyle = "#59604a";
+    context.fillStyle = deepKingdom ? "#574631" : "#59604a";
     context.beginPath();
     context.ellipse(0, 0, 11, 9, 0, 0, Math.PI * 2);
     context.fill();
-    context.fillStyle = "#343f34";
+    context.fillStyle = deepKingdom ? "#202d2b" : "#343f34";
     context.beginPath();
     context.ellipse(0, 1, 5, 7, 0, 0, Math.PI * 2);
     context.fill();
+    if (deepKingdom) {
+      const portalGlow = context.createRadialGradient(0, 1, 1, 0, 1, 10);
+      portalGlow.addColorStop(0, "rgb(244 190 91 / 62%)");
+      portalGlow.addColorStop(1, "rgb(244 190 91 / 0%)");
+      context.fillStyle = portalGlow;
+      context.beginPath();
+      context.arc(0, 1, 10, 0, Math.PI * 2);
+      context.fill();
+      context.strokeStyle = "rgb(251 224 151 / 86%)";
+      context.lineWidth = 1.2;
+      context.beginPath();
+      context.moveTo(0, -23);
+      context.lineTo(3, -19);
+      context.lineTo(0, -15);
+      context.lineTo(-3, -19);
+      context.closePath();
+      context.stroke();
+    }
 
     [[-15, -11], [15, -11], [-15, 11], [15, 11]].forEach(([pillarX, pillarY], index) => {
       context.fillStyle = "rgb(49 48 38 / 26%)";
@@ -1335,6 +1401,140 @@
     context.quadraticCurveTo(-19, 7, -18, 16);
     context.moveTo(27, -8);
     context.quadraticCurveTo(20, -5, 19, -13);
+    context.stroke();
+    context.restore();
+  }
+
+  function drawDeepKingdom(time) {
+    context.save();
+    context.beginPath();
+    context.ellipse(ISLAND.x, ISLAND.y, ISLAND.radiusX, ISLAND.radiusY, 0, 0, Math.PI * 2);
+    context.clip();
+
+    const vignette = context.createRadialGradient(480, 230, 45, 480, 280, 510);
+    vignette.addColorStop(0, "rgb(21 34 30 / 0%)");
+    vignette.addColorStop(0.62, "rgb(21 34 30 / 9%)");
+    vignette.addColorStop(1, "rgb(16 32 30 / 43%)");
+    context.fillStyle = vignette;
+    context.fillRect(0, 0, WORLD.width, WORLD.height);
+
+    context.globalCompositeOperation = "screen";
+    [
+      { x: 445, y: 122, color: [255, 197, 99] },
+      { x: 625, y: 250, color: [116, 204, 190] },
+      { x: 520, y: 360, color: [242, 165, 81] },
+    ].forEach(({ x, y, color }, index) => {
+      const shimmer = reducedMotion ? 0.5 : (Math.sin(time * 0.0013 + index * 1.8) + 1) * 0.5;
+      const radius = 48 + shimmer * 18;
+      const light = context.createRadialGradient(x, y, 2, x, y, radius);
+      light.addColorStop(0, `rgba(${color.join(", ")}, ${0.16 + shimmer * 0.08})`);
+      light.addColorStop(1, `rgba(${color.join(", ")}, 0)`);
+      context.fillStyle = light;
+      context.beginPath();
+      context.arc(x, y, radius, 0, Math.PI * 2);
+      context.fill();
+    });
+
+    const pool = context.createRadialGradient(250, 202, 2, 250, 202, 36);
+    pool.addColorStop(0, "rgb(170 225 219 / 70%)");
+    pool.addColorStop(0.5, "rgb(72 154 162 / 55%)");
+    pool.addColorStop(1, "rgb(50 112 127 / 0%)");
+    context.fillStyle = pool;
+    context.beginPath();
+    context.ellipse(250, 202, 36, 18, 0, 0, Math.PI * 2);
+    context.fill();
+    context.strokeStyle = "rgb(197 239 224 / 40%)";
+    context.lineWidth = 1.2;
+    context.beginPath();
+    context.ellipse(250, 202, 22 + (reducedMotion ? 0 : Math.sin(time * 0.002) * 3), 9, 0, 0, Math.PI * 2);
+    context.stroke();
+    context.restore();
+  }
+
+  function drawWaterfallSegment(x, y, radius, time) {
+    const flow = reducedMotion ? 0 : time * 0.035;
+    context.save();
+    context.translate(x, y);
+    const water = context.createLinearGradient(-radius, 0, radius, 0);
+    water.addColorStop(0, "rgb(90 178 183 / 38%)");
+    water.addColorStop(0.35, "rgb(211 244 229 / 74%)");
+    water.addColorStop(0.7, "rgb(111 196 202 / 69%)");
+    water.addColorStop(1, "rgb(54 130 145 / 34%)");
+    context.fillStyle = water;
+    context.beginPath();
+    context.moveTo(-radius * 1.6, -13);
+    context.quadraticCurveTo(-radius * 0.6, -9, -radius * 0.8, 0);
+    context.quadraticCurveTo(-radius * 0.2, 8, -radius * 0.7, 15);
+    context.lineTo(radius * 1.45, 15);
+    context.quadraticCurveTo(radius * 0.7, 6, radius * 1.2, 0);
+    context.quadraticCurveTo(radius * 0.6, -7, radius * 1.6, -13);
+    context.closePath();
+    context.fill();
+
+    context.strokeStyle = "rgb(234 250 232 / 74%)";
+    context.lineWidth = 1;
+    for (let stream = 0; stream < 3; stream += 1) {
+      const streamX = -radius + stream * radius;
+      const offset = reducedMotion ? 0 : (flow + stream * 8) % 24;
+      context.beginPath();
+      context.moveTo(streamX, -11 + offset);
+      context.lineTo(streamX + Math.sin(offset * 0.2) * 2, Math.min(14, -3 + offset));
+      context.stroke();
+    }
+    context.restore();
+  }
+
+  function drawHiddenChamber(x, y, radius, time) {
+    const reveal = Math.max(0, 1 - Math.hypot(player.x - x, player.y - y) / 170);
+    const glimmer = reducedMotion ? 0.45 : (Math.sin(time * 0.003) + 1) * 0.5;
+    context.save();
+    context.translate(x, y);
+    context.scale(radius / 18, radius / 18);
+
+    context.fillStyle = "rgb(32 36 29 / 34%)";
+    context.beginPath();
+    context.ellipse(2, 8, 28, 13, 0, 0, Math.PI * 2);
+    context.fill();
+    context.fillStyle = "#665a43";
+    context.beginPath();
+    context.moveTo(-26, 6);
+    context.lineTo(-22, -12);
+    context.lineTo(-12, -22);
+    context.lineTo(12, -22);
+    context.lineTo(22, -12);
+    context.lineTo(27, 6);
+    context.closePath();
+    context.fill();
+    context.strokeStyle = "#b69b63";
+    context.lineWidth = 2;
+    context.stroke();
+
+    context.fillStyle = "#222c28";
+    context.beginPath();
+    context.moveTo(-13, 7);
+    context.lineTo(-11, -7);
+    context.quadraticCurveTo(0, -23, 11, -7);
+    context.lineTo(13, 7);
+    context.closePath();
+    context.fill();
+    const chamberGlow = context.createRadialGradient(0, -1, 1, 0, -1, 17);
+    chamberGlow.addColorStop(0, `rgba(255, 194, 91, ${reveal * (0.24 + glimmer * 0.34)})`);
+    chamberGlow.addColorStop(1, "rgb(255 194 91 / 0%)");
+    context.fillStyle = chamberGlow;
+    context.beginPath();
+    context.arc(0, -1, 17, 0, Math.PI * 2);
+    context.fill();
+
+    [[-17, -10], [17, -10], [-21, 1], [21, 1]].forEach(([stoneX, stoneY], index) => {
+      context.fillStyle = index % 2 ? "#746447" : "#b9a06a";
+      context.fillRect(stoneX - 3, stoneY - 2, 6, 4);
+    });
+    context.strokeStyle = `rgba(245, 211, 139, ${0.3 + reveal * 0.6})`;
+    context.lineWidth = 1;
+    context.beginPath();
+    context.moveTo(-4, 4);
+    context.lineTo(0, -2);
+    context.lineTo(4, 4);
     context.stroke();
     context.restore();
   }
@@ -1840,6 +2040,7 @@
     context.clearRect(0, 0, WORLD.width, WORLD.height);
     drawOcean(time);
     drawIsland(time);
+    if (selectedLevel === 2) drawDeepKingdom(time);
     drawMouseCourse(time);
     drawTreasureSearchArea(time);
     const foreground = activeObstacles.map((obstacle) => ({ ...obstacle }));
@@ -1857,6 +2058,8 @@
       else if (object.type === "ruins") drawRuins(object.x, object.y, object.radius);
       else if (object.type === "temple") drawTemple(object.x, object.y, object.radius);
       else if (object.type === "hazard") drawHazard(object.x, object.y, object.radius, time);
+      else if (object.type === "chamber") drawHiddenChamber(object.x, object.y, object.radius, time);
+      else if (object.type === "waterfall") drawWaterfallSegment(object.x, object.y, object.radius, time);
       else if (object.type === "enemy") drawRoamingEnemy(object, time);
       else if (object.type === "trap") drawMovingTrap(object, time);
       else if (object.type === "vent") drawSteamVent(object, time);
