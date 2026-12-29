@@ -1,0 +1,683 @@
+:root {
+  color-scheme: light;
+  --paper: #f4efe3;
+  --paper-light: #fbf8f0;
+  --ink: #263d35;
+  --muted: #7a8073;
+  --green: #315d4c;
+  --line: #ded8ca;
+  --orange: #d77745;
+  font-family: "DM Sans", sans-serif;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  min-width: 320px;
+  min-height: 100vh;
+  margin: 0;
+  color: var(--ink);
+  background:
+    radial-gradient(ellipse at 50% 20%, rgb(255 255 255 / 54%), transparent 68%),
+    var(--paper);
+}
+
+button {
+  font: inherit;
+}
+
+.game-shell {
+  width: min(100% - 64px, 960px);
+  margin: 0 auto;
+}
+
+.page-header,
+.page-footer,
+.game-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.page-header {
+  height: 70px;
+  border-bottom: 1px solid var(--line);
+}
+
+.wordmark,
+.edition-label,
+.eyebrow,
+.expedition-label,
+.panel-label,
+.signal-label,
+.signal-level,
+.page-footer,
+.map-stamp,
+.map-coordinates {
+  font-family: "DM Mono", monospace;
+  letter-spacing: 0.1em;
+}
+
+.wordmark {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--ink);
+  font-size: 10px;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.wordmark-icon {
+  color: var(--orange);
+  font-size: 21px;
+}
+
+.wordmark-divider {
+  padding: 0 4px;
+  color: #a6a08f;
+}
+
+.edition-label {
+  color: var(--muted);
+  font-size: 9px;
+}
+
+.game-intro {
+  padding: 29px 0 22px;
+  text-align: center;
+}
+
+.eyebrow {
+  margin: 0 0 7px;
+  color: var(--orange);
+  font-size: 9px;
+}
+
+h1 {
+  margin: 0;
+  font-family: "Playfair Display", Georgia, serif;
+  font-size: clamp(35px, 5vw, 49px);
+  font-weight: 600;
+  letter-spacing: -0.045em;
+  line-height: 1.12;
+}
+
+h1 span {
+  color: var(--green);
+  font-style: italic;
+}
+
+.intro-copy {
+  margin: 9px 0 0;
+  color: #73776c;
+  font-size: 13px;
+}
+
+.expedition {
+  overflow: hidden;
+  border: 1px solid #e4dece;
+  border-radius: 8px;
+  background: var(--paper-light);
+  box-shadow: 0 15px 48px rgb(66 59 40 / 8%);
+}
+
+.game-toolbar {
+  min-height: 45px;
+  padding: 0 17px;
+  border-bottom: 1px solid #e9e4d8;
+}
+
+.expedition-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: #657366;
+  font-size: 8px;
+}
+
+.live-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #77a57a;
+  box-shadow: 0 0 0 3px rgb(119 165 122 / 15%);
+}
+
+.reset-button {
+  padding: 7px 0 7px 8px;
+  border: 0;
+  color: var(--green);
+  background: transparent;
+  cursor: pointer;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.reset-button span {
+  padding-right: 3px;
+  font-size: 14px;
+}
+
+.reset-button:hover {
+  color: #a9512e;
+}
+
+.reset-button:focus-visible,
+.touch-controls button:focus-visible {
+  outline: 2px solid var(--orange);
+  outline-offset: 3px;
+}
+
+.map-frame {
+  position: relative;
+  overflow: hidden;
+  background: #c7d5c8;
+  line-height: 0;
+}
+
+#game-canvas {
+  display: block;
+  width: 100%;
+  aspect-ratio: 960 / 540;
+}
+
+.map-stamp,
+.map-coordinates {
+  position: absolute;
+  color: rgb(44 74 66 / 62%);
+  font-size: 8px;
+  line-height: 1.6;
+  pointer-events: none;
+}
+
+.map-stamp {
+  top: 18px;
+  right: 20px;
+  text-align: right;
+}
+
+.map-coordinates {
+  bottom: 13px;
+  left: 18px;
+  font-size: 7px;
+}
+
+.game-panel {
+  display: grid;
+  grid-template-columns: minmax(260px, 1.8fr) 1px minmax(130px, 0.8fr) 1px minmax(190px, 1.2fr);
+  align-items: center;
+  min-height: 111px;
+  padding: 14px 24px;
+  border-top: 1px solid #e9e4d8;
+}
+
+.compass-readout {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+}
+
+.compass {
+  position: relative;
+  flex: 0 0 66px;
+  width: 66px;
+  height: 66px;
+  border: 1px solid #d6d2c3;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle, transparent 49%, #e6e1d5 50%, transparent 52%),
+    #f8f5ed;
+}
+
+.compass::before,
+.compass::after {
+  position: absolute;
+  top: 10px;
+  left: 32px;
+  width: 1px;
+  height: 44px;
+  background: #e4ded1;
+  content: "";
+}
+
+.compass::after {
+  transform: rotate(90deg);
+}
+
+.compass-north,
+.compass-south,
+.compass-east,
+.compass-west {
+  position: absolute;
+  z-index: 1;
+  color: #72796d;
+  font-family: "DM Mono", monospace;
+  font-size: 6px;
+}
+
+.compass-north {
+  top: 4px;
+  left: 30px;
+}
+
+.compass-south {
+  bottom: 4px;
+  left: 30px;
+}
+
+.compass-east {
+  top: 29px;
+  right: 5px;
+}
+
+.compass-west {
+  top: 29px;
+  left: 5px;
+}
+
+.compass-needle {
+  position: absolute;
+  z-index: 2;
+  top: 13px;
+  left: 28px;
+  display: flex;
+  flex-direction: column;
+  width: 9px;
+  height: 38px;
+  transform: rotate(40deg);
+  transform-origin: 50% 50%;
+  transition: transform 140ms ease-out;
+}
+
+.needle-red,
+.needle-light {
+  width: 0;
+  height: 0;
+  border-right: 5px solid transparent;
+  border-left: 5px solid transparent;
+}
+
+.needle-red {
+  border-bottom: 18px solid var(--orange);
+}
+
+.needle-light {
+  border-top: 18px solid #62786c;
+}
+
+.compass-pivot {
+  position: absolute;
+  z-index: 3;
+  top: 29px;
+  left: 29px;
+  width: 7px;
+  height: 7px;
+  border: 1px solid #f8f5ed;
+  border-radius: 50%;
+  background: var(--ink);
+}
+
+.panel-label {
+  color: #898b7d;
+  font-size: 8px;
+}
+
+.readout-copy > p {
+  max-width: 220px;
+  min-height: 18px;
+  margin: 5px 0 6px;
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.signal-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.signal-label,
+.signal-level {
+  color: #929184;
+  font-size: 7px;
+}
+
+.signal-bars {
+  display: flex;
+  align-items: end;
+  gap: 2px;
+  height: 11px;
+}
+
+.signal-bars i {
+  width: 4px;
+  height: 4px;
+  border-radius: 1px;
+  background: #d9d6cb;
+}
+
+.signal-bars i:nth-child(2) {
+  height: 6px;
+}
+
+.signal-bars i:nth-child(3) {
+  height: 8px;
+}
+
+.signal-bars i:nth-child(4) {
+  height: 11px;
+}
+
+.signal-bars[data-level="1"] i:nth-child(-n+1),
+.signal-bars[data-level="2"] i:nth-child(-n+2),
+.signal-bars[data-level="3"] i:nth-child(-n+3),
+.signal-bars[data-level="4"] i {
+  background: #7c9a76;
+}
+
+.signal-bars[data-level="4"] i {
+  background: var(--orange);
+}
+
+.panel-divider {
+  width: 1px;
+  height: 51px;
+  background: #e8e3d8;
+}
+
+.distance-readout {
+  padding-left: 23px;
+}
+
+.distance-value {
+  margin: 4px 0 0;
+  font-family: "Playfair Display", Georgia, serif;
+  font-size: 26px;
+  line-height: 1;
+}
+
+.distance-value span {
+  color: #777a6e;
+  font-family: "DM Sans", sans-serif;
+  font-size: 11px;
+}
+
+.controls {
+  padding-left: 22px;
+}
+
+.keyboard-hint {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  margin: 6px 0 0;
+}
+
+kbd {
+  display: inline-grid;
+  width: 17px;
+  height: 18px;
+  place-items: center;
+  border: 1px solid #e0dbcf;
+  border-radius: 3px;
+  color: #687166;
+  background: #f8f5ed;
+  font-family: "DM Mono", monospace;
+  font-size: 8px;
+}
+
+.keyboard-hint > span {
+  margin-left: 4px;
+  color: #88897e;
+  font-size: 9px;
+}
+
+.touch-controls {
+  display: none;
+}
+
+.page-footer {
+  min-height: 45px;
+  color: #969384;
+  font-size: 7px;
+}
+
+.page-footer span span {
+  padding-left: 3px;
+  color: var(--orange);
+}
+
+@media (max-width: 700px) {
+  .game-shell {
+    width: min(100% - 36px, 560px);
+  }
+
+  .page-header {
+    height: 59px;
+  }
+
+  .game-intro {
+    padding: 25px 0 18px;
+  }
+
+  .intro-copy {
+    max-width: 330px;
+    margin-right: auto;
+    margin-left: auto;
+    font-size: 12px;
+    line-height: 1.5;
+  }
+
+  .game-panel {
+    grid-template-columns: minmax(0, 1fr) 1px minmax(105px, 0.55fr);
+    row-gap: 15px;
+    padding: 15px 18px;
+  }
+
+  .game-panel > .panel-divider:first-of-type {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .distance-readout {
+    grid-column: 3;
+    grid-row: 1;
+    padding-left: 15px;
+  }
+
+  .second-divider {
+    display: none;
+  }
+
+  .controls {
+    display: flex;
+    grid-column: 1 / -1;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 0 0;
+    border-top: 1px solid #e8e3d8;
+  }
+
+  .keyboard-hint {
+    margin: 0;
+  }
+}
+
+@media (max-width: 480px) {
+  .game-shell {
+    width: calc(100% - 24px);
+  }
+
+  .edition-label {
+    font-size: 7px;
+  }
+
+  .wordmark {
+    gap: 5px;
+    font-size: 8px;
+  }
+
+  .wordmark-icon {
+    font-size: 18px;
+  }
+
+  .game-toolbar {
+    min-height: 41px;
+    padding: 0 11px;
+  }
+
+  .expedition-label {
+    gap: 6px;
+    font-size: 7px;
+  }
+
+  .reset-button {
+    font-size: 10px;
+  }
+
+  .map-stamp {
+    top: 9px;
+    right: 9px;
+    font-size: 6px;
+  }
+
+  .map-coordinates {
+    bottom: 7px;
+    left: 9px;
+    font-size: 6px;
+  }
+
+  .game-panel {
+    grid-template-columns: minmax(0, 1fr) 1px minmax(88px, 0.48fr);
+    padding: 12px;
+  }
+
+  .compass-readout {
+    gap: 9px;
+  }
+
+  .compass {
+    flex-basis: 55px;
+    width: 55px;
+    height: 55px;
+  }
+
+  .compass::before,
+  .compass::after {
+    top: 8px;
+    left: 27px;
+    height: 37px;
+  }
+
+  .compass-north {
+    left: 25px;
+  }
+
+  .compass-south {
+    bottom: 3px;
+    left: 25px;
+  }
+
+  .compass-east {
+    top: 24px;
+    right: 4px;
+  }
+
+  .compass-west {
+    top: 24px;
+    left: 4px;
+  }
+
+  .compass-needle {
+    top: 9px;
+    left: 22px;
+    transform: rotate(40deg) scale(0.85);
+  }
+
+  .compass-pivot {
+    top: 24px;
+    left: 24px;
+  }
+
+  .panel-label {
+    font-size: 7px;
+  }
+
+  .readout-copy > p {
+    max-width: 145px;
+    font-size: 10px;
+  }
+
+  .distance-readout {
+    padding-left: 10px;
+  }
+
+  .distance-value {
+    font-size: 23px;
+  }
+
+  .controls {
+    align-items: flex-start;
+    gap: 10px;
+  }
+
+  .controls > .panel-label {
+    padding-top: 6px;
+  }
+
+  .keyboard-hint {
+    display: none;
+  }
+
+  .touch-controls {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+  }
+
+  .horizontal-controls {
+    display: flex;
+    gap: 3px;
+  }
+
+  .touch-controls button {
+    display: grid;
+    width: 31px;
+    height: 26px;
+    padding: 0;
+    place-items: center;
+    border: 1px solid #ded9cd;
+    border-radius: 4px;
+    color: var(--green);
+    background: #f8f5ed;
+    font-size: 14px;
+    touch-action: none;
+    user-select: none;
+  }
+
+  .touch-controls button:active {
+    border-color: #92a68f;
+    background: #edf0e8;
+  }
+
+  .page-footer {
+    gap: 10px;
+    font-size: 6px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+}
