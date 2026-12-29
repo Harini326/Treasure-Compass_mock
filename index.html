@@ -3,101 +3,216 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="theme-color" content="#f4efe3">
-    <meta name="description" content="Follow your compass across a tiny island and find the hidden treasure.">
+    <meta name="theme-color" content="#102b38">
+    <meta name="description" content="Set sail, follow your compass, and find the treasure hidden on a tropical island.">
     <title>Treasure Compass</title>
     <link rel="stylesheet" href="css/styles.css">
     <script src="js/game.js" defer></script>
   </head>
   <body>
-    <main class="game-shell">
-      <header class="page-header">
-        <a class="wordmark" href="#" aria-label="Treasure Compass home">
-          <span class="wordmark-icon" aria-hidden="true">✳</span>
-          <span>FIELD NOTES <span class="wordmark-divider">/</span> NO. 01</span>
-        </a>
-        <span class="edition-label">THE ISLAND EXPEDITION</span>
-      </header>
+    <main id="app">
+      <section class="main-menu" id="main-menu" aria-labelledby="menu-title">
+        <canvas class="menu-background" id="menu-canvas" aria-hidden="true"></canvas>
+        <div class="menu-vignette" aria-hidden="true"></div>
 
-      <section class="game-intro" aria-labelledby="game-title">
-        <p class="eyebrow">A LITTLE ADVENTURE AWAITS</p>
-        <h1 id="game-title">Treasure <span>Compass</span></h1>
-        <p class="intro-copy">The island is yours to explore. Trust your compass, and see what you uncover.</p>
+        <header class="menu-header">
+          <a class="menu-wordmark" href="#" aria-label="Treasure Compass home">
+            <span aria-hidden="true">✳</span> FIELD NOTES <i>/</i> NO. 01
+          </a>
+          <span class="menu-edition">THE ISLAND EXPEDITION</span>
+        </header>
+
+        <div class="menu-content">
+          <div class="menu-copy">
+            <p class="menu-kicker"><span aria-hidden="true">✦</span> A NEW WORLD IS WAITING</p>
+            <h1 class="menu-title" id="menu-title">Treasure<br><span>Compass</span></h1>
+            <p class="menu-description">A forgotten island. A trail of clues.<br>Your next great adventure starts here.</p>
+
+            <div class="menu-buttons" aria-label="Main menu">
+              <button class="menu-button play-button" id="play-button" type="button">
+                <span class="button-symbol" aria-hidden="true">▶</span>
+                <span>Begin the adventure</span>
+                <span class="button-arrow" aria-hidden="true">→</span>
+              </button>
+              <button class="menu-button" id="levels-button" type="button">
+                <span class="button-symbol" aria-hidden="true">⌖</span>
+                <span>Choose a level</span>
+                <span class="button-arrow" aria-hidden="true">→</span>
+              </button>
+              <button class="menu-button" id="instructions-button" type="button">
+                <span class="button-symbol" aria-hidden="true">☷</span>
+                <span>How to play</span>
+                <span class="button-arrow" aria-hidden="true">→</span>
+              </button>
+              <button class="menu-button" id="sound-button" type="button" aria-pressed="true">
+                <span class="button-symbol" aria-hidden="true">♫</span>
+                <span>Sound <strong id="sound-state">On</strong></span>
+                <span class="sound-indicator" aria-hidden="true"></span>
+              </button>
+              <button class="menu-button" id="exit-button" type="button">
+                <span class="button-symbol" aria-hidden="true">↗</span>
+                <span>Exit</span>
+              </button>
+            </div>
+
+            <p class="selected-level">CURRENT CHART <span aria-hidden="true">·</span> <span id="menu-level-label">THE SHALLOWS</span></p>
+          </div>
+        </div>
+
+        <div class="menu-compass" aria-hidden="true">
+          <span class="menu-compass-north">N</span>
+          <span class="menu-compass-south">S</span>
+          <span class="menu-compass-east">E</span>
+          <span class="menu-compass-west">W</span>
+          <span class="menu-compass-needle"></span>
+          <span class="menu-compass-center"></span>
+        </div>
+
+        <footer class="menu-footer">
+          <span>PACK LIGHT. FOLLOW THE NORTH STAR.</span>
+          <span>27° 18' N &nbsp; 82° 31' W</span>
+        </footer>
       </section>
 
-      <section class="expedition" aria-label="Treasure hunt game">
-        <div class="game-toolbar">
-          <div class="expedition-label">
-            <span class="live-dot" aria-hidden="true"></span>
-            <span>EXPEDITION IN PROGRESS</span>
-          </div>
-          <button class="reset-button" id="reset-button" type="button">
-            <span aria-hidden="true">↻</span> Start a new search
-          </button>
-        </div>
+      <section class="game-screen" id="game-screen" aria-labelledby="game-title" hidden>
+        <div class="game-shell">
+          <header class="page-header">
+            <a class="wordmark" href="#" id="game-home-link" aria-label="Return to main menu">
+              <span class="wordmark-icon" aria-hidden="true">✳</span>
+              <span>FIELD NOTES <span class="wordmark-divider">/</span> NO. 01</span>
+            </a>
+            <span class="edition-label">THE ISLAND EXPEDITION</span>
+          </header>
 
-        <div class="map-frame">
-          <canvas id="game-canvas" aria-label="Island map. Use the arrow keys or WASD to explore.">
-            Your browser does not support the canvas needed to play this game.
-          </canvas>
-          <div class="map-stamp" aria-hidden="true">UNCHARTED<br>WATERS</div>
-          <div class="map-coordinates" aria-hidden="true">27° 18' N &nbsp; 82° 31' W</div>
-        </div>
+          <section class="game-intro" aria-labelledby="game-title">
+            <p class="eyebrow">A LITTLE ADVENTURE AWAITS</p>
+            <h1 id="game-title">Treasure <span>Compass</span></h1>
+            <p class="intro-copy">The island is yours to explore. Trust your compass, and see what you uncover.</p>
+          </section>
 
-        <div class="game-panel">
-          <div class="compass-readout">
-            <div class="compass" aria-hidden="true">
-              <span class="compass-north">N</span>
-              <span class="compass-south">S</span>
-              <span class="compass-east">E</span>
-              <span class="compass-west">W</span>
-              <span class="compass-needle" id="compass-needle">
-                <span class="needle-red"></span>
-                <span class="needle-light"></span>
-              </span>
-              <span class="compass-pivot"></span>
-            </div>
-            <div class="readout-copy">
-              <span class="panel-label">YOUR COMPASS</span>
-              <p id="game-status" aria-live="polite">Find your bearings, explorer.</p>
-              <div class="signal-row" aria-label="Compass signal strength">
-                <span class="signal-label">SIGNAL</span>
-                <span class="signal-bars" id="signal-bars" aria-hidden="true">
-                  <i></i><i></i><i></i><i></i>
-                </span>
-                <span class="signal-level" id="signal-level">—</span>
+          <section class="expedition" aria-label="Treasure hunt game">
+            <div class="game-toolbar">
+              <div class="expedition-label">
+                <span class="live-dot" aria-hidden="true"></span>
+                <span id="level-indicator">THE SHALLOWS · EXPEDITION IN PROGRESS</span>
+              </div>
+              <div class="game-actions">
+                <button class="reset-button menu-return-button" id="menu-button" type="button">← Main menu</button>
+                <button class="reset-button" id="reset-button" type="button">
+                  <span aria-hidden="true">↻</span> Start a new search
+                </button>
               </div>
             </div>
-          </div>
 
-          <div class="panel-divider" aria-hidden="true"></div>
+            <div class="map-frame">
+              <canvas id="game-canvas" aria-label="Island map. Use the arrow keys or WASD to explore.">
+                Your browser does not support the canvas needed to play this game.
+              </canvas>
+              <div class="map-stamp" aria-hidden="true">UNCHARTED<br>WATERS</div>
+              <div class="map-coordinates" aria-hidden="true">27° 18' N &nbsp; 82° 31' W</div>
+            </div>
 
-          <div class="distance-readout">
-            <span class="panel-label">TREASURE DISTANCE</span>
-            <p class="distance-value" id="distance-value">— <span>m</span></p>
-          </div>
+            <div class="game-panel">
+              <div class="compass-readout">
+                <div class="compass" aria-hidden="true">
+                  <span class="compass-north">N</span>
+                  <span class="compass-south">S</span>
+                  <span class="compass-east">E</span>
+                  <span class="compass-west">W</span>
+                  <span class="compass-needle" id="compass-needle">
+                    <span class="needle-red"></span>
+                    <span class="needle-light"></span>
+                  </span>
+                  <span class="compass-pivot"></span>
+                </div>
+                <div class="readout-copy">
+                  <span class="panel-label">YOUR COMPASS</span>
+                  <p id="game-status" aria-live="polite">Find your bearings, explorer.</p>
+                  <div class="signal-row" aria-label="Compass signal strength">
+                    <span class="signal-label">SIGNAL</span>
+                    <span class="signal-bars" id="signal-bars" aria-hidden="true">
+                      <i></i><i></i><i></i><i></i>
+                    </span>
+                    <span class="signal-level" id="signal-level">—</span>
+                  </div>
+                </div>
+              </div>
 
-          <div class="panel-divider second-divider" aria-hidden="true"></div>
+              <div class="panel-divider" aria-hidden="true"></div>
 
-          <div class="controls">
-            <span class="panel-label">MOVE AROUND</span>
-            <p class="keyboard-hint"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> <span>or arrow keys</span></p>
-            <div class="touch-controls" aria-label="Touch movement controls">
-              <button type="button" data-direction="up" aria-label="Move up">↑</button>
-              <div class="horizontal-controls">
-                <button type="button" data-direction="left" aria-label="Move left">←</button>
-                <button type="button" data-direction="down" aria-label="Move down">↓</button>
-                <button type="button" data-direction="right" aria-label="Move right">→</button>
+              <div class="distance-readout">
+                <span class="panel-label">TREASURE DISTANCE</span>
+                <p class="distance-value" id="distance-value">— <span>m</span></p>
+              </div>
+
+              <div class="panel-divider second-divider" aria-hidden="true"></div>
+
+              <div class="controls">
+                <span class="panel-label">MOVE AROUND</span>
+                <p class="keyboard-hint"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> <span>or arrow keys</span></p>
+                <div class="touch-controls" aria-label="Touch movement controls">
+                  <button type="button" data-direction="up" aria-label="Move up">↑</button>
+                  <div class="horizontal-controls">
+                    <button type="button" data-direction="left" aria-label="Move left">←</button>
+                    <button type="button" data-direction="down" aria-label="Move down">↓</button>
+                    <button type="button" data-direction="right" aria-label="Move right">→</button>
+                  </div>
+                </div>
               </div>
             </div>
-          </div>
+          </section>
+
+          <footer class="page-footer">
+            <span>PACK LIGHT. FOLLOW THE NORTH STAR.</span>
+            <span>EST. SOMEWHERE IN THE PACIFIC <span aria-hidden="true">✳</span></span>
+          </footer>
         </div>
       </section>
 
-      <footer class="page-footer">
-        <span>PACK LIGHT. FOLLOW THE NORTH STAR.</span>
-        <span>EST. SOMEWHERE IN THE PACIFIC <span aria-hidden="true">✳</span></span>
-      </footer>
+      <dialog class="menu-dialog" id="menu-dialog" aria-labelledby="dialog-title">
+        <button class="dialog-close" id="dialog-close" type="button" aria-label="Close dialog">×</button>
+        <p class="dialog-kicker">TREASURE COMPASS</p>
+        <h2 id="dialog-title"></h2>
+        <div class="dialog-content" id="dialog-content"></div>
+      </dialog>
+
+      <div class="dialog-templates" hidden>
+        <div id="levels-template">
+          <p class="dialog-description">Choose a chart for your expedition. Each one hides the treasure a little farther from shore.</p>
+          <div class="level-options">
+            <button class="level-option" type="button" data-level="0" aria-pressed="true">
+              <span class="level-number">01</span>
+              <span class="level-copy"><strong>The Shallows</strong><small>A gentle first voyage</small></span>
+              <span class="level-check" aria-hidden="true">✓</span>
+            </button>
+            <button class="level-option" type="button" data-level="1" aria-pressed="false">
+              <span class="level-number">02</span>
+              <span class="level-copy"><strong>Open Waters</strong><small>A longer trek inland</small></span>
+              <span class="level-check" aria-hidden="true">✓</span>
+            </button>
+            <button class="level-option" type="button" data-level="2" aria-pressed="false">
+              <span class="level-number">03</span>
+              <span class="level-copy"><strong>Deep Island</strong><small>For seasoned explorers</small></span>
+              <span class="level-check" aria-hidden="true">✓</span>
+            </button>
+          </div>
+        </div>
+
+        <div id="instructions-template">
+          <p class="dialog-description">A little patience, a good compass, and steady feet are all you need.</p>
+          <ul class="instruction-list">
+            <li><span>01</span><p>Follow the compass needle. It always points toward the hidden treasure.</p></li>
+            <li><span>02</span><p>Move with <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>, the arrow keys, or the on-screen controls.</p></li>
+            <li><span>03</span><p>Watch the signal grow stronger as you get closer. Find the treasure to finish your search.</p></li>
+            <li><span>04</span><p>Wind around the trees and rocks. You can start a new search whenever you like.</p></li>
+          </ul>
+        </div>
+
+        <div id="exit-template">
+          <p class="dialog-description">Browsers don't let games close a tab automatically. Close this browser tab whenever you're ready to leave the island.</p>
+          <button class="dialog-action" id="exit-dismiss" type="button">Back to the adventure</button>
+        </div>
+      </div>
     </main>
   </body>
 </html>
