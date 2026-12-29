@@ -149,9 +149,11 @@
     { x: 250, y: 192, radius: 11, type: "waterfall" },
   ];
   const movingHazardRoutes = [
-    { type: "enemy", radius: 11, from: { x: 300, y: 350 }, to: { x: 350, y: 350 }, period: 6200 },
-    { type: "enemy", radius: 11, from: { x: 590, y: 310 }, to: { x: 650, y: 310 }, period: 7600, offset: 0.37 },
-    { type: "trap", radius: 12, from: { x: 480, y: 220 }, to: { x: 530, y: 220 }, period: 3900, offset: 0.52 },
+    { type: "enemy", radius: 12, from: { x: 300, y: 350 }, to: { x: 350, y: 350 }, period: 3500 },
+    { type: "enemy", radius: 12, from: { x: 590, y: 310 }, to: { x: 650, y: 310 }, period: 4200, offset: 0.37 },
+    { type: "enemy", radius: 12, from: { x: 375, y: 365 }, to: { x: 420, y: 365 }, period: 2900, offset: 0.63 },
+    { type: "trap", radius: 14, from: { x: 450, y: 265 }, to: { x: 500, y: 265 }, period: 2500, offset: 0.52 },
+    { type: "trap", radius: 14, from: { x: 500, y: 310 }, to: { x: 545, y: 310 }, period: 3000, offset: 0.21 },
     { type: "vent", radius: 14, x: 455, y: 390, period: 5200, offset: 0.16 },
   ];
   const clues = [
@@ -174,6 +176,7 @@
   let hazardNoticeUntil = 0;
   let hazardNoticeText = "";
   let lastHazardContactTime = -Infinity;
+  let hazardSlowUntil = 0;
   let levelTwoUnlocked = false;
   let soundEnabled = true;
   let audioContext = null;
@@ -250,16 +253,21 @@
     if (!obstacle || !activeDynamicObstacles.includes(obstacle)) return;
     if (time - lastHazardContactTime < 900) return;
     lastHazardContactTime = time;
+    hazardSlowUntil = Math.max(
+      hazardSlowUntil,
+      time + (obstacle.type === "trap" ? 1300 : obstacle.type === "enemy" ? 950 : 700),
+    );
+    clearMouseCourse();
     hazardNoticeUntil = time + 1200;
     hazardNoticeText = obstacle.type === "enemy"
-      ? "A roaming sentinel blocks the way. Find another path."
+      ? "A fast sentinel knocks you off balance. Your next move is slower."
       : obstacle.type === "trap"
-        ? "Moving trap ahead. Wait for an opening or go around."
+        ? "Spike trap hit. You're staggered; wait or find another route."
         : "Steam vent active. Keep clear until it cools.";
     navigationHint.textContent = obstacle.type === "enemy"
-      ? "ROAMING ENEMY · FIND ANOTHER ROUTE"
+      ? "FAST SENTINEL · ROUTE BLOCKED · RECHART"
       : obstacle.type === "trap"
-        ? "MOVING TRAP · WAIT OR GO AROUND"
+        ? "SPIKE TRAP · STAGGERED · RECHART"
         : "STEAM VENT ACTIVE · KEEP CLEAR";
     statusText.textContent = hazardNoticeText;
     playTone(196, 0.16, "triangle", 0.03);
@@ -826,6 +834,7 @@
     hazardNoticeUntil = 0;
     hazardNoticeText = "";
     lastHazardContactTime = -Infinity;
+    hazardSlowUntil = 0;
     found = false;
     lost = false;
     discoveryTime = 0;
@@ -2735,8 +2744,9 @@
     }
 
     const inputLength = Math.hypot(horizontal, vertical);
-    const targetVelocityX = inputLength ? horizontal / inputLength * SPEED : 0;
-    const targetVelocityY = inputLength ? vertical / inputLength * SPEED : 0;
+    const movementSpeed = time < hazardSlowUntil ? SPEED * 0.55 : SPEED;
+    const targetVelocityX = inputLength ? horizontal / inputLength * movementSpeed : 0;
+    const targetVelocityY = inputLength ? vertical / inputLength * movementSpeed : 0;
     const adjustment = (inputLength ? ACCELERATION : FRICTION) * delta;
     player.vx = approach(player.vx, targetVelocityX, adjustment);
     player.vy = approach(player.vy, targetVelocityY, adjustment);
