@@ -34,6 +34,7 @@
   const scoreAward = document.querySelector("#score-award");
   const timerValue = document.querySelector("#timer-value");
   const objectiveText = document.querySelector("#objective-text");
+  const puzzleInteractButton = document.querySelector("#puzzle-interact-button");
   const accuracySlider = document.querySelector("#accuracy-slider");
   const accuracyValue = document.querySelector("#accuracy-value");
   const clueProgress = document.querySelector("#clue-progress");
@@ -60,6 +61,10 @@
     "west", "west-north-west", "north-west", "north-north-west",
   ];
   const ISLAND = { x: 480, y: 292, radiusX: 407, radiusY: 228 };
+  const FINAL_PUZZLE_CHAMBER = { x: 520, y: 360 };
+  const FINAL_RUNE_SEQUENCE = ["sun", "tide", "root"];
+  const FINAL_PUZZLE_REWARD = 300;
+  const FINAL_PUZZLE_RANGE = 52;
   const PLAYER_RADIUS = 12;
   const MIN_TARGET_SEPARATION = 120;
   const SPEED = 178;
@@ -141,7 +146,7 @@
   const deepIslandObstacles = [
     { x: 445, y: 122, radius: 23, type: "temple" },
     { x: 625, y: 250, radius: 23, type: "temple" },
-    { x: 520, y: 360, radius: 18, type: "chamber" },
+    { ...FINAL_PUZZLE_CHAMBER, radius: 18, type: "chamber" },
     { x: 250, y: 112, radius: 11, type: "waterfall" },
     { x: 250, y: 132, radius: 11, type: "waterfall" },
     { x: 250, y: 152, radius: 11, type: "waterfall" },
@@ -161,8 +166,14 @@
     { x: 579, y: 307, radius: 9, targetIndex: 0, clueNumber: 2, requires: [0, 2], collected: false },
     { x: 310, y: 300, radius: 9, targetIndex: 1, clueNumber: 1, requires: [], collected: false },
     { x: 635, y: 330, radius: 9, targetIndex: 1, clueNumber: 2, requires: [0, 2], collected: false },
-    { x: 342, y: 360, radius: 9, targetIndex: 0, clueNumber: 3, requires: [1, 3], collected: false },
-    { x: 690, y: 380, radius: 9, targetIndex: 1, clueNumber: 3, requires: [1, 3], collected: false },
+    {
+      x: 342, y: 360, radius: 9, targetIndex: 0, clueNumber: 3, requires: [1, 3],
+      puzzleHint: "The sun rune must be set before the tide rune.", collected: false,
+    },
+    {
+      x: 690, y: 380, radius: 9, targetIndex: 1, clueNumber: 3, requires: [1, 3],
+      puzzleHint: "The root rune comes after the tide.", collected: false,
+    },
   ];
 
   let treasures = [{ x: 700, y: 315, found: false, revealed: false }];
@@ -189,6 +200,11 @@
   let revealNoticeUntil = 0;
   let revealNoticeText = "";
   let revealNoticeTargetIndex = -1;
+  let finalPuzzleSolved = false;
+  let finalPuzzleProgress = 0;
+  let finalPuzzleNoticeUntil = 0;
+  let finalPuzzleNoticeText = "";
+  let finalPuzzleControlVisible = false;
   let lost = false;
   let timerStartedAt = 0;
   let displayedElapsedSeconds = 0;
@@ -453,6 +469,30 @@
     clueProgress.textContent = `ANCIENT CLUES ${cluesFound} / ${level.clueCount}`;
   }
 
+  function canOpenFinalPuzzle() {
+    return selectedLevel === 2 &&
+      cluesFound === levels[2].clueCount &&
+      !finalPuzzleSolved &&
+      !found &&
+      !lost &&
+      Math.hypot(player.x - FINAL_PUZZLE_CHAMBER.x, player.y - FINAL_PUZZLE_CHAMBER.y) <= FINAL_PUZZLE_RANGE;
+  }
+
+  function updateFinalPuzzleControl() {
+    const available = canOpenFinalPuzzle();
+    puzzleInteractButton.hidden = !available;
+    puzzleInteractButton.disabled = !available;
+    puzzleInteractButton.textContent = finalPuzzleProgress
+      ? `Continue rune lock · ${finalPuzzleProgress}/${FINAL_RUNE_SEQUENCE.length}`
+      : "Open the final rune lock";
+    if (available && !finalPuzzleControlVisible) {
+      navigationHint.textContent = "SEALED CHAMBER NEARBY · PRESS E OR OPEN THE RUNE LOCK";
+    } else if (!available && finalPuzzleControlVisible) {
+      navigationHint.textContent = defaultNavigationHint();
+    }
+    finalPuzzleControlVisible = available;
+  }
+
   function updateObjectiveHud() {
     if (lost) {
       objectiveText.textContent = "TIME UP · Restart to try again";
@@ -467,6 +507,12 @@
         "FINAL · Follow compass bearing to treasure",
       ];
       objectiveText.textContent = objectives[cluesFound];
+    } else if (selectedLevel === 2 && !finalPuzzleSolved) {
+      const recovered = treasures.filter((treasure) => treasure.found).length;
+      const puzzleStage = cluesFound < levels[2].clueCount
+        ? `CLUES ${cluesFound}/${levels[2].clueCount}`
+        : `RUNE LOCK ${finalPuzzleProgress}/${FINAL_RUNE_SEQUENCE.length}`;
+      objectiveText.textContent = `${puzzleStage} · TARGETS ${recovered}/${levels[2].treasureCount}`;
     } else if (levels[selectedLevel].treasureCount > 1) {
       const recovered = treasures.filter((treasure) => treasure.found).length;
       const cluesPerTreasure = levels[selectedLevel].cluesPerTreasure;
@@ -684,7 +730,12 @@
         : linkedClues.length === 1
           ? ` The link reveals Target ${linkedClues[0].targetIndex === 0 ? "A" : "B"} clue ${linkedClues[0].clueNumber}.`
         : "";
-      clueMessage = `Target ${targetLabel} clue ${lastCollectedClue.clueNumber} found. Its bearing sharpens and search area narrows.${linkMessage}`;
+      const puzzleHint = lastCollectedClue.puzzleHint
+        ? ` Chamber fragment: ${lastCollectedClue.puzzleHint}`
+        : "";
+      clueMessage =
+        `Target ${targetLabel} clue ${lastCollectedClue.clueNumber} found. Its bearing sharpens and search area narrows.` +
+        `${linkMessage}${puzzleHint}`;
       navigationHint.textContent =
         `CLUE FOUND · ${cluesFound} OF ${levels[selectedLevel].clueCount}${linkedClues.length ? " · LINK REVEALED" : ""}`;
     }
@@ -843,6 +894,11 @@
     revealNoticeUntil = 0;
     revealNoticeText = "";
     revealNoticeTargetIndex = -1;
+    finalPuzzleSolved = false;
+    finalPuzzleProgress = 0;
+    finalPuzzleNoticeUntil = 0;
+    finalPuzzleNoticeText = "";
+    finalPuzzleControlVisible = false;
     cluesFound = 0;
     targetCluesFound = [0, 0];
     searchAwardPoints = 0;
@@ -862,6 +918,7 @@
     placeTreasures();
     updateClueHud();
     updateObjectiveHud();
+    updateFinalPuzzleControl();
     statusText.textContent = "Find your bearings, explorer.";
     resetButton.innerHTML = '<span aria-hidden="true">↻</span> Start a new search';
     const level = levels[selectedLevel];
@@ -2406,6 +2463,7 @@
       levels: { title: "Choose your chart", id: "levels-template" },
       instructions: { title: "How to play", id: "instructions-template" },
       exit: { title: "Leaving so soon?", id: "exit-template" },
+      finalPuzzle: { title: "The sealed chamber", id: "final-puzzle-template" },
       complete: { title: "Treasure recovered!", id: "level-complete-template" },
       timeUp: { title: "Time's up", id: "time-up-template" },
     };
@@ -2434,6 +2492,21 @@
         `The ${level.timeLimitSeconds / 60}-minute ${level.name} time limit has run out. ` +
         `Restart to collect ${objective}.`;
       restartLevelButton.textContent = `Restart ${level.name}`;
+    }
+
+    if (view === "finalPuzzle") {
+      const hints = dialogContent.querySelector("[data-puzzle-hints]");
+      const feedback = dialogContent.querySelector("[data-puzzle-feedback]");
+      const clueHints = activeClues()
+        .filter((clue) => clue.collected && clue.puzzleHint)
+        .map((clue) => `Target ${clue.targetIndex === 0 ? "A" : "B"} clue ${clue.clueNumber}: ${clue.puzzleHint}`);
+      if (!hints || !feedback || clueHints.length !== 2) {
+        throw new Error("The final rune puzzle is missing its paired clue fragments.");
+      }
+      hints.textContent = clueHints.join(" ");
+      feedback.textContent = finalPuzzleProgress
+        ? `${finalPuzzleProgress} of ${FINAL_RUNE_SEQUENCE.length} runes already aligned. Continue the sequence.`
+        : "Choose the first rune in the sequence.";
     }
 
     if (view === "levels") {
@@ -2510,6 +2583,50 @@
     oscillator.stop(now + duration);
   }
 
+  function openFinalPuzzle() {
+    if (!canOpenFinalPuzzle()) return;
+    openDialog("finalPuzzle");
+  }
+
+  function handleFinalPuzzleRune(rune) {
+    if (!menuDialog.open || !canOpenFinalPuzzle()) return;
+    const feedback = dialogContent.querySelector("[data-puzzle-feedback]");
+    if (!feedback) throw new Error("The final rune puzzle is missing its feedback element.");
+
+    if (rune !== FINAL_RUNE_SEQUENCE[finalPuzzleProgress]) {
+      finalPuzzleProgress = 0;
+      feedback.textContent = "The seal rejects that order. The sequence resets; combine both clue fragments.";
+      updateObjectiveHud();
+      updateFinalPuzzleControl();
+      playTone(190, 0.18, "triangle", 0.035);
+      return;
+    }
+
+    finalPuzzleProgress += 1;
+    updateObjectiveHud();
+    if (finalPuzzleProgress < FINAL_RUNE_SEQUENCE.length) {
+      feedback.textContent = `${finalPuzzleProgress} of ${FINAL_RUNE_SEQUENCE.length} runes aligned. Continue the sequence.`;
+      updateFinalPuzzleControl();
+      playTone(560 + finalPuzzleProgress * 90, 0.12, "triangle", 0.03);
+      return;
+    }
+
+    finalPuzzleSolved = true;
+    finalPuzzleNoticeUntil = performance.now() + 3200;
+    finalPuzzleNoticeText = `The chamber seal opens. Both treasure signals are now unbound; +${FINAL_PUZZLE_REWARD} points.`;
+    searchAwardPoints += FINAL_PUZZLE_REWARD;
+    rewardPoints += FINAL_PUZZLE_REWARD;
+    scoreValue.textContent = rewardPoints.toLocaleString();
+    scoreAward.textContent = `+${FINAL_PUZZLE_REWARD} pts · CHAMBER SOLVED`;
+    updateObjectiveHud();
+    updateFinalPuzzleControl();
+    playTone(740, 0.2, "triangle", 0.04);
+    playTone(980, 0.28, "sine", 0.04);
+    menuDialog.close();
+    canvas.focus();
+    updateReadout(performance.now());
+  }
+
   function getTargetReadout(targetIndex, time) {
     const target = treasures[targetIndex];
     const dx = target.x - player.x;
@@ -2551,6 +2668,7 @@
   function recoverTreasure(targetIndex, time) {
     const target = treasures[targetIndex];
     if (target.found) return;
+    if (selectedLevel === 2 && !finalPuzzleSolved) return;
     updateTimer(time);
     if (lost) return;
 
@@ -2672,27 +2790,29 @@
     compassDial.dataset.chart = String(selectedLevel);
     compassDial.dataset.signal = String(activeReadout.signal);
 
-    targetReadouts.forEach((readout, targetIndex) => {
-      if (
-        !readout ||
-        selectedLevel === 0 ||
-        treasures[targetIndex].revealed ||
-        readout.distance > 180 + targetCluesFound[targetIndex] * 30
-      ) {
-        return;
-      }
-      treasures[targetIndex].revealed = true;
-      revealNoticeUntil = time + 3000;
-      revealNoticeTargetIndex = targetIndex;
-      revealNoticeText = `Target ${targetIndex === 0 ? "A" : "B"}'s buried chest is visible. Move in to recover it.`;
-      playTone(920 + targetIndex * 140, 0.2, "triangle", 0.035);
-    });
+    if (selectedLevel !== 2 || finalPuzzleSolved) {
+      targetReadouts.forEach((readout, targetIndex) => {
+        if (
+          !readout ||
+          selectedLevel === 0 ||
+          treasures[targetIndex].revealed ||
+          readout.distance > 180 + targetCluesFound[targetIndex] * 30
+        ) {
+          return;
+        }
+        treasures[targetIndex].revealed = true;
+        revealNoticeUntil = time + 3000;
+        revealNoticeTargetIndex = targetIndex;
+        revealNoticeText = `Target ${targetIndex === 0 ? "A" : "B"}'s buried chest is visible. Move in to recover it.`;
+        playTone(920 + targetIndex * 140, 0.2, "triangle", 0.035);
+      });
 
-    targetReadouts.forEach((readout, targetIndex) => {
-      if (readout && readout.distance < 24 + targetCluesFound[targetIndex] * 4) {
-        recoverTreasure(targetIndex, time);
-      }
-    });
+      targetReadouts.forEach((readout, targetIndex) => {
+        if (readout && readout.distance < 24 + targetCluesFound[targetIndex] * 4) {
+          recoverTreasure(targetIndex, time);
+        }
+      });
+    }
     if (found || lost || targetReadouts.some((readout, index) => readout && treasures[index].found)) {
       lastReadoutTime = time;
       return;
@@ -2700,6 +2820,8 @@
 
     if (time < hazardNoticeUntil) {
       statusText.textContent = hazardNoticeText;
+    } else if (time < finalPuzzleNoticeUntil) {
+      statusText.textContent = finalPuzzleNoticeText;
     } else if (time < revealNoticeUntil) {
       statusText.textContent = revealNoticeText;
     } else if (time < clueNoticeUntil) {
@@ -2784,6 +2906,7 @@
       player.facing += facingDelta * Math.min(1, delta * 12);
     }
     collectNearbyClues(time);
+    updateFinalPuzzleControl();
     if (time - lastReadoutTime > 100) updateReadout(time);
   }
 
@@ -2817,6 +2940,16 @@
   };
 
   window.addEventListener("keydown", (event) => {
+    if (
+      event.key.toLowerCase() === "e" &&
+      !gameScreen.hidden &&
+      !menuDialog.open &&
+      canOpenFinalPuzzle()
+    ) {
+      event.preventDefault();
+      openFinalPuzzle();
+      return;
+    }
     const key = keyAliases[event.key];
     if (!key || gameScreen.hidden || menuDialog.open || found || lost) return;
     if (event.target === accuracySlider && key.startsWith("Arrow")) return;
@@ -2854,6 +2987,7 @@
     resizeMenuCanvas();
   });
   resetButton.addEventListener("click", startNewSearch);
+  puzzleInteractButton.addEventListener("click", openFinalPuzzle);
 
   function launchLevel(levelIndex) {
     if (levelIndex === 1 && !levelTwoUnlocked) return;
@@ -2887,6 +3021,12 @@
     if (event.target === menuDialog) menuDialog.close();
   });
   dialogContent.addEventListener("click", (event) => {
+    const runeButton = event.target.closest("[data-puzzle-rune]");
+    if (runeButton) {
+      handleFinalPuzzleRune(runeButton.dataset.puzzleRune);
+      return;
+    }
+
     const levelButton = event.target.closest("[data-level]");
     if (levelButton) {
       if (levelButton.disabled) return;

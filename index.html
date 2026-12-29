@@ -189,6 +189,9 @@
               <div class="controls">
                 <span class="panel-label">MOVE AROUND</span>
                 <p class="keyboard-hint"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> <span>or arrow keys</span></p>
+                <button class="puzzle-interact-button" id="puzzle-interact-button" type="button" hidden disabled>
+                  Open the final rune lock
+                </button>
                 <div class="touch-controls" aria-label="Touch movement controls">
                   <button type="button" data-direction="up" aria-label="Move up">↑</button>
                   <div class="horizontal-controls">
@@ -217,7 +220,7 @@
 
       <div class="dialog-templates" hidden>
         <div id="levels-template">
-          <p class="dialog-description">Choose a chart for your expedition. Advanced charts hide two treasures and demand more clues.</p>
+          <p class="dialog-description">Choose a chart for your expedition. Advanced charts hide two treasures and demand more clues. Deep Island ends with a three-rune chamber lock.</p>
           <div class="level-options">
             <button class="level-option" type="button" data-level="0" aria-pressed="true">
               <span class="level-number">01</span>
@@ -232,7 +235,7 @@
             </button>
             <button class="level-option" type="button" data-level="2" aria-pressed="false">
               <span class="level-number">03</span>
-              <span class="level-copy"><strong>Deep Island</strong><small>Ancient kingdom · hidden chambers</small></span>
+              <span class="level-copy"><strong>Deep Island</strong><small>Ancient kingdom · final rune lock</small></span>
               <span class="level-check" aria-hidden="true">✓</span>
             </button>
           </div>
@@ -242,10 +245,10 @@
           <p class="dialog-description">A little patience, a good compass, and steady feet are all you need.</p>
           <ul class="instruction-list">
             <li><span>01</span><p>Follow the compass needle—or both needles on advanced charts. Each points toward a hidden treasure.</p></li>
-            <li><span>02</span><p>Move with <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>, the arrow keys, or on-screen controls. Click or tap a clear spot on the map to chart a route.</p></li>
+            <li><span>02</span><p>Move with <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>, the arrow keys, or on-screen controls. Click or tap a clear spot on the map to chart a route. Press <kbd>E</kbd> at the Deep Island chamber to interact.</p></li>
             <li><span>03</span><p>Adjust compass accuracy to trade steadier bearings and distance estimates for a tougher search. On advanced charts, clues improve each target's compass separately.</p></li>
-            <li><span>04</span><p>Find the clues to sharpen your bearing and reveal a smaller treasure search area. The Shallows has two clues; Open Waters has two for each target, and Deep Island has three for each. On advanced charts, A and B clue chains cross-link to reveal the next fragments.</p></li>
-            <li><span>05</span><p>Open Waters and Deep Island hide two treasures at once. Follow both compass bearings and recover both chests to finish the hunt. A close signal reveals a buried chest; move in to recover it. Deep Island is a temple kingdom with sealed chambers and waterfalls that block your way. Advanced islands have fast patrols, moving spike traps, and timed steam vents. A collision staggers you briefly and interrupts a plotted route; rechart around the hazard or wait for an opening.</p></li>
+            <li><span>04</span><p>Find the clues to sharpen your bearing and reveal a smaller treasure search area. The Shallows has two clues; Open Waters has two for each target, and Deep Island has three for each. On advanced charts, A and B clue chains cross-link. Combine Deep Island's final clue fragments to solve the chamber's three-rune sequence.</p></li>
+            <li><span>05</span><p>Open Waters and Deep Island hide two treasures at once. Follow both compass bearings and recover both chests to finish the hunt. A close signal reveals a buried chest; move in to recover it. Deep Island's treasures remain sealed until you solve the rune lock near the chamber; press <kbd>E</kbd> or use the nearby action button. Advanced islands have fast patrols, moving spike traps, and timed steam vents. A collision staggers you briefly and interrupts a plotted route; rechart around the hazard or wait for an opening.</p></li>
             <li><span>06</span><p>Follow the objective HUD for your next step. The Shallows has a five-minute limit; Open Waters gives you six minutes to recover both treasures, with a speed bonus for each full minute left. Deep Island is untimed. On timed charts, timeout ends the hunt, so restart to try again. Your score carries across searches.</p></li>
           </ul>
         </div>
@@ -253,6 +256,18 @@
         <div id="exit-template">
           <p class="dialog-description">Browsers don't let games close a tab automatically. Close this browser tab whenever you're ready to leave the island.</p>
           <button class="dialog-action" data-exit-dismiss type="button">Back to the adventure</button>
+        </div>
+
+        <div id="final-puzzle-template">
+          <p class="dialog-description">The final A and B clue fragments describe the order. Set all three runes correctly to open the chamber; a wrong rune resets the sequence.</p>
+          <p class="puzzle-hints" data-puzzle-hints></p>
+          <div class="rune-options" aria-label="Rune choices">
+            <button class="dialog-action" type="button" data-puzzle-rune="sun">Sun</button>
+            <button class="dialog-action" type="button" data-puzzle-rune="tide">Tide</button>
+            <button class="dialog-action" type="button" data-puzzle-rune="root">Root</button>
+            <button class="dialog-action" type="button" data-puzzle-rune="moon">Moon</button>
+          </div>
+          <p class="puzzle-feedback" data-puzzle-feedback aria-live="polite">Choose the first rune in the sequence.</p>
         </div>
 
         <div id="level-complete-template">

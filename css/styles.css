@@ -640,6 +640,29 @@ kbd {
   font-size: 9px;
 }
 
+.puzzle-interact-button {
+  width: 100%;
+  min-height: 35px;
+  margin-top: 9px;
+  padding: 6px 8px;
+  border: 1px solid #a78250;
+  border-radius: 4px;
+  color: #4c513d;
+  background: #f4ecd9;
+  cursor: pointer;
+  font-size: 9px;
+  font-weight: 600;
+}
+
+.puzzle-interact-button[hidden] {
+  display: none;
+}
+
+.puzzle-interact-button:focus-visible {
+  outline: 2px solid var(--orange);
+  outline-offset: 3px;
+}
+
 .touch-controls {
   display: none;
 }
@@ -1461,6 +1484,33 @@ kbd {
   cursor: pointer;
   font-size: 11px;
   font-weight: 600;
+}
+
+.puzzle-hints {
+  margin: 0 0 15px;
+  padding: 11px 13px;
+  border-left: 2px solid #bd8b4b;
+  color: #596459;
+  background: #f4efe3;
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.rune-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.rune-options .dialog-action {
+  width: 100%;
+}
+
+.puzzle-feedback {
+  min-height: 1.5em;
+  margin: 13px 0 0;
+  color: #687166;
+  font-size: 10px;
 }
 
 .result-actions {
