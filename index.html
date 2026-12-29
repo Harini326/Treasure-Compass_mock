@@ -102,6 +102,10 @@
                   <strong id="score-value">0</strong>
                   <span class="score-award" id="score-award" aria-live="polite"></span>
                 </div>
+                <div class="expedition-timer" role="timer" aria-label="Elapsed hunt time">
+                  <span class="timer-label">TIME</span>
+                  <strong id="timer-value">00:00</strong>
+                </div>
                 <button class="reset-button menu-return-button" id="menu-button" type="button">← Main menu</button>
                 <button class="reset-button" id="reset-button" type="button">
                   <span aria-hidden="true">↻</span> Start a new search
@@ -137,6 +141,10 @@
                     <span class="bearing-value" id="bearing-value">N · 000°</span>
                   </div>
                   <p id="game-status" aria-live="polite">Find your bearings, explorer.</p>
+                  <div class="objective-readout" aria-live="polite">
+                    <span class="objective-label">OBJECTIVE</span>
+                    <span id="objective-text">STEP 1 · Main trail to hidden clue one</span>
+                  </div>
                   <div class="signal-row" aria-label="Compass signal strength">
                     <span class="signal-label">SIGNAL</span>
                     <span class="signal-bars" id="signal-bars" aria-hidden="true">
@@ -221,6 +229,7 @@
             <li><span>03</span><p>Adjust compass accuracy to trade a steady bearing for a tougher search. Watch the signal grow stronger as you get closer.</p></li>
             <li><span>04</span><p>Find the clues to sharpen your bearing and reveal a smaller treasure search area. The beginner chart has two hidden clues; deeper charts add a third.</p></li>
             <li><span>05</span><p>Wind around the trees, rocks, and ruins to find the treasure. Earn a reward, with bigger bonuses for harder levels and collected clues.</p></li>
+            <li><span>06</span><p>Follow the objective HUD for your next step. The timer tracks elapsed hunt time and stops when the treasure is found; your score carries across searches.</p></li>
           </ul>
         </div>
 

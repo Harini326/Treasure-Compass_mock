@@ -375,6 +375,32 @@ h1 span {
   font-weight: 600;
 }
 
+.objective-readout {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+  margin: -2px 0 6px;
+}
+
+.objective-label,
+.timer-label {
+  color: #898b7d;
+  font-family: "DM Mono", monospace;
+  font-size: 6px;
+  letter-spacing: 0.08em;
+}
+
+.objective-label {
+  flex: 0 0 auto;
+}
+
+.objective-readout span:last-child {
+  color: #657c61;
+  font-size: 8px;
+  line-height: 1.3;
+}
+
 .signal-row {
   display: flex;
   align-items: center;
@@ -1339,6 +1365,23 @@ kbd {
   font-size: 10px;
 }
 
+.expedition-timer {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  padding: 4px 7px;
+  border: 1px solid #e9e4d8;
+  border-radius: 4px;
+  white-space: nowrap;
+}
+
+.expedition-timer strong {
+  color: var(--ink);
+  font-family: "DM Mono", monospace;
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+}
+
 .score-award {
   color: var(--orange);
   font-size: 7px;
@@ -1493,6 +1536,15 @@ kbd {
   }
 
   .expedition-score strong {
+    font-size: 9px;
+  }
+
+  .expedition-timer {
+    gap: 3px;
+    padding: 3px 5px;
+  }
+
+  .expedition-timer strong {
     font-size: 9px;
   }
 

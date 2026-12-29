@@ -27,6 +27,8 @@
   const signalLevel = document.querySelector("#signal-level");
   const scoreValue = document.querySelector("#score-value");
   const scoreAward = document.querySelector("#score-award");
+  const timerValue = document.querySelector("#timer-value");
+  const objectiveText = document.querySelector("#objective-text");
   const accuracySlider = document.querySelector("#accuracy-slider");
   const accuracyValue = document.querySelector("#accuracy-value");
   const clueProgress = document.querySelector("#clue-progress");
@@ -115,6 +117,8 @@
   let audioContext = null;
   let rewardPoints = 0;
   let discoveryTime = 0;
+  let timerStartedAt = 0;
+  let displayedElapsedSeconds = 0;
   let cluesFound = 0;
   let clueMessage = "";
   let clueNoticeUntil = 0;
@@ -273,6 +277,33 @@
     clueProgress.textContent = `ANCIENT CLUES ${cluesFound} / ${levels[selectedLevel].clueCount}`;
   }
 
+  function updateObjectiveHud() {
+    if (found) {
+      objectiveText.textContent = "EXPEDITION COMPLETE · TREASURE RECOVERED";
+    } else if (selectedLevel === 0) {
+      const objectives = [
+        "STEP 1 · Main trail to hidden clue one",
+        "STEP 2 · Main trail to hidden clue two",
+        "FINAL · Follow compass bearing to treasure",
+      ];
+      objectiveText.textContent = objectives[cluesFound];
+    } else if (cluesFound < levels[selectedLevel].clueCount) {
+      objectiveText.textContent = `COLLECT CLUES · ${cluesFound}/${levels[selectedLevel].clueCount}`;
+    } else {
+      objectiveText.textContent = "FOLLOW COMPASS · FIND THE TREASURE";
+    }
+  }
+
+  function updateTimer(time) {
+    if (found || !timerStartedAt) return;
+    const elapsedSeconds = Math.floor((time - timerStartedAt) / 1000);
+    if (elapsedSeconds === displayedElapsedSeconds) return;
+    displayedElapsedSeconds = elapsedSeconds;
+    const minutes = String(Math.floor(elapsedSeconds / 60)).padStart(2, "0");
+    const seconds = String(elapsedSeconds % 60).padStart(2, "0");
+    timerValue.textContent = `${minutes}:${seconds}`;
+  }
+
   function getSearchEstimate() {
     if (cluesFound === 0) return null;
     const offsets = levels[selectedLevel].clueCount === 2 ? [0, 34, 5] : [0, 52, 25, 7];
@@ -391,6 +422,7 @@
     }
     clueNoticeUntil = time + 2800;
     updateClueHud();
+    updateObjectiveHud();
     navigationHint.textContent = `CLUE FOUND · ${cluesFound} OF ${levels[selectedLevel].clueCount}`;
     playTone(720 + cluesFound * 90, 0.18);
     updateReadout(time);
@@ -496,11 +528,15 @@
     clues.forEach((clue) => {
       clue.collected = false;
     });
+    timerStartedAt = performance.now();
+    displayedElapsedSeconds = 0;
+    timerValue.textContent = "00:00";
     scoreAward.textContent = "";
     keys.clear();
     clearMouseCourse();
     placeTreasure();
     updateClueHud();
+    updateObjectiveHud();
     statusText.textContent = "Find your bearings, explorer.";
     resetButton.innerHTML = '<span aria-hidden="true">↻</span> Start a new search';
     levelIndicator.textContent = `${levels[selectedLevel].name.toUpperCase()} · EXPEDITION IN PROGRESS`;
@@ -1553,6 +1589,7 @@
 
     if (!found) {
       if (distance < 24 + cluesFound * 4) {
+        updateTimer(time);
         found = true;
         discoveryTime = time;
         player.vx = 0;
@@ -1563,6 +1600,7 @@
         rewardPoints += award;
         scoreValue.textContent = rewardPoints.toLocaleString();
         scoreAward.textContent = `+${award} pts`;
+        updateObjectiveHud();
         levelIndicator.textContent = `${levels[selectedLevel].name.toUpperCase()} · TREASURE RECOVERED`;
         clearMouseCourse(`TREASURE FOUND · +${award} POINTS`);
         statusText.textContent = `Treasure recovered! ${award} reward points earned.`;
@@ -1655,6 +1693,7 @@
     previousTime = time;
     if (mainMenu.hidden) {
       update(delta, time);
+      updateTimer(time);
       draw(time);
     } else {
       drawMenuScene(time);
