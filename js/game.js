@@ -285,6 +285,7 @@
   }
 
   function defaultNavigationHint() {
+    if (selectedLevel === 1) return "CLICK TO MOVE · AVOID THE BOGS";
     return cluesFound < levels[selectedLevel].clueCount
       ? "COLLECT CLUES · CLICK TO MOVE"
       : "FOLLOW THE COMPASS · CLICK TO MOVE";
@@ -732,9 +733,10 @@
     context.fill();
 
     const grass = context.createRadialGradient(-95, -90, 35, 0, 0, 470);
-    grass.addColorStop(0, "#a9b88a");
-    grass.addColorStop(0.65, "#94aa7d");
-    grass.addColorStop(1, "#819a70");
+    const denseJungle = selectedLevel === 1;
+    grass.addColorStop(0, denseJungle ? "#9dab7d" : "#a9b88a");
+    grass.addColorStop(0.65, denseJungle ? "#849a6e" : "#94aa7d");
+    grass.addColorStop(1, denseJungle ? "#6d8863" : "#819a70");
     context.fillStyle = grass;
     context.beginPath();
     context.ellipse(0, 0, ISLAND.radiusX, ISLAND.radiusY, 0, 0, Math.PI * 2);
@@ -746,9 +748,9 @@
     context.clip();
 
     const canopyShade = context.createLinearGradient(-230, -210, 240, 210);
-    canopyShade.addColorStop(0, "rgb(187 190 139 / 31%)");
+    canopyShade.addColorStop(0, denseJungle ? "rgb(147 164 108 / 24%)" : "rgb(187 190 139 / 31%)");
     canopyShade.addColorStop(0.5, "rgb(130 158 111 / 0%)");
-    canopyShade.addColorStop(1, "rgb(48 91 67 / 28%)");
+    canopyShade.addColorStop(1, denseJungle ? "rgb(30 69 48 / 38%)" : "rgb(48 91 67 / 28%)");
     context.fillStyle = canopyShade;
     context.fillRect(-420, -240, 840, 480);
 
@@ -785,6 +787,23 @@
       context.beginPath();
       context.ellipse(x, y, size * 1.7, size, (i % 7) * 0.31, 0, Math.PI * 2);
       context.fill();
+    }
+    if (denseJungle) {
+      context.globalAlpha = 1;
+      context.fillStyle = "rgb(26 64 45 / 12%)";
+      [
+        [-300, -130, 100, 62],
+        [-150, -150, 90, 55],
+        [70, -183, 104, 50],
+        [260, -95, 117, 75],
+        [-285, 100, 115, 62],
+        [170, 165, 105, 54],
+        [328, 68, 78, 63],
+      ].forEach(([x, y, radiusX, radiusY]) => {
+        context.beginPath();
+        context.ellipse(x, y, radiusX, radiusY, 0, 0, Math.PI * 2);
+        context.fill();
+      });
     }
     context.restore();
 
@@ -839,6 +858,40 @@
       context.stroke();
       context.setLineDash([]);
     }
+    if (denseJungle) {
+      const drawJungleTrail = (route) => {
+        context.strokeStyle = "rgb(231 216 171 / 76%)";
+        context.lineWidth = 10;
+        context.beginPath();
+        route();
+        context.stroke();
+        context.strokeStyle = "rgb(248 236 200 / 68%)";
+        context.lineWidth = 1.3;
+        context.setLineDash([2, 8]);
+        context.beginPath();
+        route();
+        context.stroke();
+        context.setLineDash([]);
+      };
+      drawJungleTrail(() => {
+        context.moveTo(-350, -88);
+        context.bezierCurveTo(-274, -129, -235, -192, -154, -165);
+        context.bezierCurveTo(-95, -143, -39, -116, 38, -137);
+        context.bezierCurveTo(114, -160, 152, -126, 220, -145);
+      });
+      drawJungleTrail(() => {
+        context.moveTo(-350, 115);
+        context.bezierCurveTo(-270, 187, -193, 175, -136, 133);
+        context.bezierCurveTo(-63, 80, -7, 168, 72, 160);
+        context.bezierCurveTo(151, 152, 193, 102, 350, 108);
+      });
+      drawJungleTrail(() => {
+        context.moveTo(-256, 126);
+        context.bezierCurveTo(-184, 95, -146, 41, -59, 28);
+        context.bezierCurveTo(26, 16, 41, 80, 106, 71);
+        context.bezierCurveTo(173, 62, 225, 10, 338, -24);
+      });
+    }
 
     context.setLineDash([4, 6]);
     context.strokeStyle = "rgb(113 132 91 / 38%)";
@@ -852,15 +905,16 @@
 
   function drawTree(x, y, radius) {
     context.save();
+    const denseJungle = selectedLevel === 1;
     context.fillStyle = "rgb(43 62 45 / 24%)";
     context.beginPath();
     context.ellipse(x + 3, y + radius * 0.62, radius * 1.22, radius * 0.66, -0.1, 0, Math.PI * 2);
     context.fill();
 
     const foliage = context.createRadialGradient(x - radius * 0.35, y - radius * 0.52, 2, x, y, radius * 1.35);
-    foliage.addColorStop(0, "#a4ad75");
-    foliage.addColorStop(0.42, "#6f8b5d");
-    foliage.addColorStop(1, "#365c49");
+    foliage.addColorStop(0, denseJungle ? "#899b65" : "#a4ad75");
+    foliage.addColorStop(0.42, denseJungle ? "#55784f" : "#6f8b5d");
+    foliage.addColorStop(1, denseJungle ? "#244638" : "#365c49");
     context.fillStyle = foliage;
     context.beginPath();
     context.arc(x, y, radius, 0, Math.PI * 2);
@@ -874,13 +928,17 @@
       [-0.48, 0.23, 0.35],
     ];
     lobes.forEach(([offsetX, offsetY, size], index) => {
-      context.fillStyle = index % 2 ? "rgb(57 100 68 / 67%)" : "rgb(135 157 95 / 62%)";
+      if (denseJungle) {
+        context.fillStyle = index % 2 ? "rgb(37 77 53 / 72%)" : "rgb(111 139 79 / 66%)";
+      } else {
+        context.fillStyle = index % 2 ? "rgb(57 100 68 / 67%)" : "rgb(135 157 95 / 62%)";
+      }
       context.beginPath();
       context.arc(x + offsetX * radius, y + offsetY * radius, radius * size, 0, Math.PI * 2);
       context.fill();
     });
 
-    context.strokeStyle = "rgb(221 219 164 / 59%)";
+    context.strokeStyle = denseJungle ? "rgb(174 194 128 / 52%)" : "rgb(221 219 164 / 59%)";
     context.lineWidth = Math.max(0.7, radius * 0.045);
     for (let frond = 0; frond < 8; frond += 1) {
       const angle = (frond / 8) * Math.PI * 2;
@@ -1016,6 +1074,137 @@
     context.moveTo(25, 13);
     context.quadraticCurveTo(18, 9, 15, 16);
     context.stroke();
+    context.restore();
+  }
+
+  function drawTemple(x, y, radius) {
+    context.save();
+    context.translate(x, y);
+    context.scale(radius / 29, radius / 29);
+
+    context.fillStyle = "rgb(45 48 36 / 30%)";
+    context.beginPath();
+    context.ellipse(3, 7, 35, 28, -0.08, 0, Math.PI * 2);
+    context.fill();
+
+    const stone = context.createLinearGradient(-30, -25, 30, 25);
+    stone.addColorStop(0, "#e0c99a");
+    stone.addColorStop(0.5, "#b19a70");
+    stone.addColorStop(1, "#716b50");
+    context.fillStyle = stone;
+    context.beginPath();
+    context.moveTo(-29, -16);
+    context.lineTo(-17, -25);
+    context.lineTo(20, -24);
+    context.lineTo(30, -13);
+    context.lineTo(27, 18);
+    context.lineTo(17, 26);
+    context.lineTo(-22, 24);
+    context.lineTo(-30, 13);
+    context.closePath();
+    context.fill();
+    context.strokeStyle = "rgb(69 65 47 / 65%)";
+    context.lineWidth = 1.5;
+    context.stroke();
+
+    context.fillStyle = "#a18b65";
+    context.fillRect(-21, -17, 42, 34);
+    context.strokeStyle = "rgb(230 210 165 / 66%)";
+    context.lineWidth = 1;
+    context.strokeRect(-21, -17, 42, 34);
+
+    context.fillStyle = "#59604a";
+    context.beginPath();
+    context.ellipse(0, 0, 11, 9, 0, 0, Math.PI * 2);
+    context.fill();
+    context.fillStyle = "#343f34";
+    context.beginPath();
+    context.ellipse(0, 1, 5, 7, 0, 0, Math.PI * 2);
+    context.fill();
+
+    [[-15, -11], [15, -11], [-15, 11], [15, 11]].forEach(([pillarX, pillarY], index) => {
+      context.fillStyle = "rgb(49 48 38 / 26%)";
+      context.beginPath();
+      context.ellipse(pillarX + 1, pillarY + 2, 5.5, 4.8, 0, 0, Math.PI * 2);
+      context.fill();
+      context.fillStyle = index % 2 ? "#c9b184" : "#e0c99a";
+      context.beginPath();
+      context.arc(pillarX, pillarY, 4.8, 0, Math.PI * 2);
+      context.fill();
+      context.strokeStyle = "rgb(244 227 187 / 72%)";
+      context.lineWidth = 1;
+      context.beginPath();
+      context.arc(pillarX - 0.6, pillarY - 0.6, 2.5, Math.PI, Math.PI * 1.8);
+      context.stroke();
+    });
+
+    context.strokeStyle = "rgb(81 72 51 / 66%)";
+    context.lineWidth = 1;
+    for (let step = 0; step < 4; step += 1) {
+      const stairY = 19 + step * 2.5;
+      context.beginPath();
+      context.moveTo(-12 + step * 2, stairY);
+      context.lineTo(12 - step * 2, stairY);
+      context.stroke();
+    }
+    context.strokeStyle = "rgb(92 126 70 / 78%)";
+    context.lineWidth = 2;
+    context.beginPath();
+    context.moveTo(-27, 10);
+    context.quadraticCurveTo(-19, 7, -18, 16);
+    context.moveTo(27, -8);
+    context.quadraticCurveTo(20, -5, 19, -13);
+    context.stroke();
+    context.restore();
+  }
+
+  function drawHazard(x, y, radius, time) {
+    const pulse = reducedMotion ? 0.4 : (Math.sin(time * 0.002 + x) + 1) * 0.5;
+    context.save();
+    context.translate(x, y);
+    context.rotate(-0.12);
+
+    context.fillStyle = "rgb(50 45 31 / 30%)";
+    context.beginPath();
+    context.ellipse(2, 5, radius * 1.25, radius * 0.86, 0, 0, Math.PI * 2);
+    context.fill();
+
+    const mire = context.createRadialGradient(-radius * 0.2, -radius * 0.2, 2, 0, 0, radius * 1.2);
+    mire.addColorStop(0, "#394b38");
+    mire.addColorStop(0.62, "#526342");
+    mire.addColorStop(1, "#927b4d");
+    context.fillStyle = mire;
+    context.beginPath();
+    context.ellipse(0, 0, radius * 1.16, radius * 0.78, 0, 0, Math.PI * 2);
+    context.fill();
+    context.strokeStyle = "rgb(211 166 89 / 75%)";
+    context.lineWidth = 1.5;
+    context.stroke();
+
+    context.strokeStyle = `rgba(220, 188, 117, ${0.32 + pulse * 0.2})`;
+    context.lineWidth = 1;
+    context.beginPath();
+    context.ellipse(0, 0, radius * 0.76, radius * 0.49, 0, 0, Math.PI * 2);
+    context.moveTo(-radius * 0.64, -radius * 0.12);
+    context.lineTo(-radius * 0.22, radius * 0.05);
+    context.lineTo(-radius * 0.36, radius * 0.34);
+    context.moveTo(radius * 0.08, -radius * 0.46);
+    context.lineTo(radius * 0.18, -radius * 0.12);
+    context.lineTo(radius * 0.58, radius * 0.04);
+    context.stroke();
+
+    context.fillStyle = "rgb(222 185 103 / 76%)";
+    [[-0.25, -0.2], [0.3, 0.19], [0.52, -0.24]].forEach(([offsetX, offsetY], index) => {
+      context.beginPath();
+      context.arc(
+        radius * offsetX,
+        radius * offsetY,
+        1.5 + (index === 0 ? pulse : 0),
+        0,
+        Math.PI * 2,
+      );
+      context.fill();
+    });
     context.restore();
   }
 
@@ -1344,6 +1533,8 @@
       if (object.type === "tree") drawTree(object.x, object.y, object.radius);
       else if (object.type === "rock") drawRock(object.x, object.y, object.radius);
       else if (object.type === "ruins") drawRuins(object.x, object.y, object.radius);
+      else if (object.type === "temple") drawTemple(object.x, object.y, object.radius);
+      else if (object.type === "hazard") drawHazard(object.x, object.y, object.radius, time);
       else if (object.type === "cache") drawRelicChest(object.x, object.y, object.radius);
       else if (object.type === "clue") drawClue(object, time);
       else if (object.type === "treasure") drawTreasure(time);
@@ -1625,7 +1816,7 @@
     const levelDescription = openWatersButton.querySelector(".level-copy small");
     if (levelDescription) {
       levelDescription.textContent = levelTwoUnlocked
-        ? "Level 1 complete · ready to play"
+        ? "Dense jungle · temples · hazardous bogs"
         : "Complete Level 1 to unlock";
     }
   }

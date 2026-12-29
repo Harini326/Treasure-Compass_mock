@@ -3,7 +3,7 @@
 A small, responsive treasure-hunting game built with HTML, CSS, and the Canvas API. No dependencies or build step are required.
 
 The main menu features an illustrated island scene, selectable difficulty levels, instructions, and a sound toggle.
-The game map is drawn on canvas with forests, ancient ruins, pathways, relic chests, sea glints, and fireflies.
+The canvas maps use level-specific terrain, dense forests, ancient temples, branching pathways, quicksand hazards, relic chests, sea glints, and fireflies.
 
 ## Run the game
 
@@ -17,7 +17,9 @@ Open `index.html` in a modern browser, or serve this folder with any static web 
 - Click or tap a clear spot on the island to chart an obstacle-aware route.
 - Adjust compass accuracy to trade a steadier bearing and distance estimate for a more challenging search.
 - Find and walk over the hidden parchment clues. Each clue sharpens the compass, gives more precise directional guidance, strengthens the signal, and narrows the marked treasure search area.
-- **The Shallows** is a two-step clue hunt with two clues that appear as you approach, a simple main trail, and fewer static obstacles. Deeper charts add a third clue, denser obstacles, and a branching path.
+- **The Shallows** is a two-step clue hunt with two clues that appear as you approach, a simple main trail, and fewer static obstacles.
+- **Open Waters** is an advanced jungle island with dense forests, two ancient temples, several branching trails, and quicksand bogs that block your route. Find all three clues while navigating around the hazards.
+- **Deep Island** keeps the three-clue hunt and denser obstacle layout for a tougher search.
 - Follow the objective HUD from clue to clue, then use the straight compass bearing to the treasure. The Shallows has a five-minute limit; running out of time loses the search, and restart begins a fresh attempt.
 - Finding the Level 1 treasure wins the expedition and saves the Open Waters unlock in this browser. Use the completion dialog to continue or replay the level.
 - The elapsed timer freezes at discovery or timeout; score is shown alongside it and carries across searches.
