@@ -133,6 +133,10 @@
                     <span class="needle-red"></span>
                     <span class="needle-light"></span>
                   </span>
+                  <span class="compass-needle compass-needle-secondary" id="compass-needle-secondary" hidden>
+                    <span class="needle-secondary"></span>
+                    <span class="needle-secondary-light"></span>
+                  </span>
                   <span class="compass-pivot"></span>
                 </div>
                 <div class="readout-copy">
@@ -164,8 +168,20 @@
               <div class="panel-divider" aria-hidden="true"></div>
 
               <div class="distance-readout">
-                <span class="panel-label">TREASURE DISTANCE</span>
+                <span class="panel-label" id="distance-label">TREASURE DISTANCE</span>
                 <p class="distance-value" id="distance-value">— <span>m</span></p>
+                <div class="dual-target-readout" id="dual-target-readout" hidden>
+                  <div data-target-reading="0" role="group" aria-label="Target A compass reading">
+                    <span class="target-reading-label">A</span>
+                    <span data-target-bearing>—</span>
+                    <span data-target-distance>— m</span>
+                  </div>
+                  <div data-target-reading="1" role="group" aria-label="Target B compass reading">
+                    <span class="target-reading-label">B</span>
+                    <span data-target-bearing>—</span>
+                    <span data-target-distance>— m</span>
+                  </div>
+                </div>
               </div>
 
               <div class="panel-divider second-divider" aria-hidden="true"></div>
@@ -201,7 +217,7 @@
 
       <div class="dialog-templates" hidden>
         <div id="levels-template">
-          <p class="dialog-description">Choose a chart for your expedition. Each one hides the treasure farther from your landing point.</p>
+          <p class="dialog-description">Choose a chart for your expedition. Advanced charts hide two treasures and demand more clues.</p>
           <div class="level-options">
             <button class="level-option" type="button" data-level="0" aria-pressed="true">
               <span class="level-number">01</span>
@@ -225,11 +241,11 @@
         <div id="instructions-template">
           <p class="dialog-description">A little patience, a good compass, and steady feet are all you need.</p>
           <ul class="instruction-list">
-            <li><span>01</span><p>Follow the compass needle. It always points toward the hidden treasure.</p></li>
+            <li><span>01</span><p>Follow the compass needle—or both needles on advanced charts. Each points toward a hidden treasure.</p></li>
             <li><span>02</span><p>Move with <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>, the arrow keys, or on-screen controls. Click or tap a clear spot on the map to chart a route.</p></li>
-            <li><span>03</span><p>Adjust compass accuracy to trade a steady bearing for a tougher search. Watch the signal grow stronger as you get closer.</p></li>
-            <li><span>04</span><p>Find the clues to sharpen your bearing and reveal a smaller treasure search area. The Shallows has two hidden clues; Open Waters and Deep Island have three.</p></li>
-            <li><span>05</span><p>Wind around trees, rocks, temples, and ruins. Open Waters adds dense jungle, several temple trails, and quicksand bogs that block your path. Earn a reward, with bigger bonuses for harder levels and collected clues; winning The Shallows unlocks Open Waters.</p></li>
+            <li><span>03</span><p>Adjust compass accuracy to trade steadier bearings and distance estimates for a tougher search. On advanced charts, clues improve each target's compass separately.</p></li>
+            <li><span>04</span><p>Find the clues to sharpen your bearing and reveal a smaller treasure search area. The Shallows has two clues; Open Waters has two for each target, and Deep Island has three for each.</p></li>
+            <li><span>05</span><p>Open Waters and Deep Island hide two treasures at once. Follow both compass bearings and recover both chests to finish the hunt. Advanced islands have blocking bogs, roaming sentinels, moving spike traps, and timed steam vents. Hazards stop your movement; wait for an opening or take another route.</p></li>
             <li><span>06</span><p>Follow the objective HUD for your next step. The Shallows timer tracks elapsed time and ends the hunt at five minutes; restart to try again. Your score carries across searches.</p></li>
           </ul>
         </div>

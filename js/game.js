@@ -20,9 +20,13 @@
   const levelLabel = document.querySelector("#menu-level-label");
   const levelIndicator = document.querySelector("#level-indicator");
   const compassNeedle = document.querySelector("#compass-needle");
+  const secondaryCompassNeedle = document.querySelector("#compass-needle-secondary");
   const bearingText = document.querySelector("#bearing-value");
   const statusText = document.querySelector("#game-status");
   const distanceText = document.querySelector("#distance-value");
+  const distanceLabel = document.querySelector("#distance-label");
+  const dualTargetReadout = document.querySelector("#dual-target-readout");
+  const targetReadoutRows = Array.from(document.querySelectorAll("[data-target-reading]"));
   const signalBars = document.querySelector("#signal-bars");
   const signalLevel = document.querySelector("#signal-level");
   const scoreValue = document.querySelector("#score-value");
@@ -37,7 +41,7 @@
 
   const WORLD = { width: 960, height: 540 };
   const MENU_WORLD = { width: 1200, height: 800 };
-  const PATH_GRID = 24;
+  const PATH_GRID = 12;
   const PATH_COLUMNS = Math.floor(WORLD.width / PATH_GRID);
   const PATH_ROWS = Math.floor(WORLD.height / PATH_GRID);
   const PATH_DIRECTIONS = [
@@ -56,15 +60,16 @@
   ];
   const ISLAND = { x: 480, y: 292, radiusX: 407, radiusY: 228 };
   const PLAYER_RADIUS = 12;
+  const MIN_TARGET_SEPARATION = 120;
   const SPEED = 178;
   const ACCELERATION = 1040;
   const FRICTION = 1420;
   const BEGINNER_TIME_LIMIT_SECONDS = 5 * 60;
   const LEVEL_TWO_UNLOCK_KEY = "treasure-compass.open-waters-unlocked";
   const levels = [
-    { name: "The Shallows", minDistance: 150, maxDistance: 245, clueCount: 2 },
-    { name: "Open Waters", minDistance: 245, maxDistance: 350, clueCount: 3 },
-    { name: "Deep Island", minDistance: 350, maxDistance: 470, clueCount: 3 },
+    { name: "The Shallows", minDistance: 150, maxDistance: 245, treasureCount: 1, cluesPerTreasure: 2, clueCount: 2 },
+    { name: "Open Waters", minDistance: 245, maxDistance: 390, treasureCount: 2, cluesPerTreasure: 2, clueCount: 4 },
+    { name: "Deep Island", minDistance: 350, maxDistance: 470, treasureCount: 2, cluesPerTreasure: 3, clueCount: 6 },
   ];
   const keys = new Set();
   const player = { x: 435, y: 315, vx: 0, vy: 0, facing: 0, stepPhase: 0, moving: false };
@@ -81,7 +86,7 @@
     { x: 644, y: 151, radius: 18, type: "tree", beginner: true },
     { x: 721, y: 189, radius: 17, type: "tree" },
     { x: 749, y: 252, radius: 21, type: "tree" },
-    { x: 250, y: 342, radius: 20, type: "tree" },
+    { x: 180, y: 345, radius: 18, type: "tree" },
     { x: 351, y: 394, radius: 17, type: "tree" },
     { x: 286, y: 405, radius: 17, type: "tree" },
     { x: 391, y: 419, radius: 19, type: "tree" },
@@ -133,28 +138,45 @@
     { x: 528, y: 354, radius: 24, type: "hazard" },
     { x: 716, y: 331, radius: 24, type: "hazard" },
   ];
+  const movingHazardRoutes = [
+    { type: "enemy", radius: 11, from: { x: 300, y: 350 }, to: { x: 350, y: 350 }, period: 6200 },
+    { type: "enemy", radius: 11, from: { x: 590, y: 310 }, to: { x: 650, y: 310 }, period: 7600, offset: 0.37 },
+    { type: "trap", radius: 12, from: { x: 480, y: 220 }, to: { x: 530, y: 220 }, period: 3900, offset: 0.52 },
+    { type: "vent", radius: 14, x: 455, y: 390, period: 5200, offset: 0.16 },
+  ];
   const clues = [
-    { x: 370, y: 319, radius: 9, collected: false },
-    { x: 579, y: 307, radius: 9, collected: false },
-    { x: 635, y: 330, radius: 9, collected: false },
+    { x: 370, y: 319, radius: 9, targetIndex: 0, collected: false },
+    { x: 579, y: 307, radius: 9, targetIndex: 0, collected: false },
+    { x: 310, y: 300, radius: 9, targetIndex: 1, collected: false },
+    { x: 635, y: 330, radius: 9, targetIndex: 1, collected: false },
+    { x: 342, y: 360, radius: 9, targetIndex: 0, collected: false },
+    { x: 690, y: 380, radius: 9, targetIndex: 1, collected: false },
   ];
 
-  let treasure = { x: 700, y: 315 };
+  let treasures = [{ x: 700, y: 315, found: false }];
   let found = false;
   let previousTime = 0;
   let lastReadoutTime = 0;
   let animationFrame = 0;
   let selectedLevel = 0;
   let activeObstacles = obstacles.filter((obstacle) => obstacle.beginner);
+  let activeDynamicObstacles = [];
+  let hazardNoticeUntil = 0;
+  let hazardNoticeText = "";
+  let lastHazardContactTime = -Infinity;
   let levelTwoUnlocked = false;
   let soundEnabled = true;
   let audioContext = null;
   let rewardPoints = 0;
+  let searchAwardPoints = 0;
   let discoveryTime = 0;
+  let discoveryPosition = { x: 700, y: 315 };
+  let discoveryTargetIndex = 0;
   let lost = false;
   let timerStartedAt = 0;
   let displayedElapsedSeconds = 0;
   let cluesFound = 0;
+  let targetCluesFound = [0, 0];
   let clueMessage = "";
   let clueNoticeUntil = 0;
   let mousePath = [];
@@ -173,11 +195,86 @@
   }
 
   function canStandAt(x, y) {
-    if (!isOnIsland(x, y)) return false;
-    return activeObstacles.every((obstacle) => {
-      const minimumDistance = obstacle.radius + PLAYER_RADIUS;
-      return Math.hypot(x - obstacle.x, y - obstacle.y) >= minimumDistance;
+    return isOnIsland(x, y) && !getBlockingObstacleAt(x, y);
+  }
+
+  function getBlockingObstacleAt(x, y) {
+    return activeObstacles.find((obstacle) =>
+      obstacle.active !== false &&
+      Math.hypot(x - obstacle.x, y - obstacle.y) < obstacle.radius + PLAYER_RADIUS,
+    );
+  }
+
+  function updateDynamicObstacles(time) {
+    activeDynamicObstacles.forEach((obstacle) => {
+      const route = obstacle.route;
+      if (obstacle.type === "vent") {
+        const phase = ((time / route.period + route.offset) % 1 + 1) % 1;
+        obstacle.active = reducedMotion || (phase > 0.24 && phase < 0.62);
+        obstacle.phase = phase;
+        return;
+      }
+
+      if (reducedMotion) {
+        obstacle.x = (route.from.x + route.to.x) / 2;
+        obstacle.y = (route.from.y + route.to.y) / 2;
+        obstacle.heading = 1;
+        obstacle.phase = 0.5;
+        return;
+      }
+      const cycle = ((time / route.period + (route.offset || 0)) % 2 + 2) % 2;
+      const progress = cycle <= 1 ? cycle : 2 - cycle;
+      const previousX = obstacle.x;
+      obstacle.x = route.from.x + (route.to.x - route.from.x) * progress;
+      obstacle.y = route.from.y + (route.to.y - route.from.y) * progress;
+      obstacle.heading = obstacle.x >= previousX ? 1 : -1;
+      obstacle.phase = progress;
     });
+  }
+
+  function reportHazardContact(obstacle, time) {
+    if (!obstacle || !activeDynamicObstacles.includes(obstacle)) return;
+    if (time - lastHazardContactTime < 900) return;
+    lastHazardContactTime = time;
+    hazardNoticeUntil = time + 1200;
+    hazardNoticeText = obstacle.type === "enemy"
+      ? "A roaming sentinel blocks the way. Find another path."
+      : obstacle.type === "trap"
+        ? "Moving trap ahead. Wait for an opening or go around."
+        : "Steam vent active. Keep clear until it cools.";
+    navigationHint.textContent = obstacle.type === "enemy"
+      ? "ROAMING ENEMY · FIND ANOTHER ROUTE"
+      : obstacle.type === "trap"
+        ? "MOVING TRAP · WAIT OR GO AROUND"
+        : "STEAM VENT ACTIVE · KEEP CLEAR";
+    statusText.textContent = hazardNoticeText;
+  }
+
+  function resolveDynamicCollision(time) {
+    const obstacle = activeDynamicObstacles.find((hazard) =>
+      hazard.active !== false &&
+      Math.hypot(player.x - hazard.x, player.y - hazard.y) < hazard.radius + PLAYER_RADIUS,
+    );
+    if (!obstacle) return;
+
+    reportHazardContact(obstacle, time);
+    player.vx = 0;
+    player.vy = 0;
+    player.moving = false;
+
+    const dx = player.x - obstacle.x;
+    const dy = player.y - obstacle.y;
+    const angle = Math.atan2(dy, dx);
+    const pushDistance = obstacle.radius + PLAYER_RADIUS + 1;
+    for (let direction = 0; direction < 8; direction += 1) {
+      const candidateAngle = angle + direction * Math.PI / 4;
+      const candidateX = obstacle.x + Math.cos(candidateAngle) * pushDistance;
+      const candidateY = obstacle.y + Math.sin(candidateAngle) * pushDistance;
+      if (!canStandAt(candidateX, candidateY)) continue;
+      player.x = candidateX;
+      player.y = candidateY;
+      return;
+    }
   }
 
   function approach(value, target, amount) {
@@ -285,7 +382,8 @@
   }
 
   function defaultNavigationHint() {
-    if (selectedLevel === 1) return "CLICK TO MOVE · AVOID THE BOGS";
+    if (selectedLevel === 1) return "CLICK TO MOVE · AVOID BOGS, TRAPS & PATROLS";
+    if (selectedLevel > 1) return "CLICK TO MOVE · AVOID PATROLS & TRAPS";
     return cluesFound < levels[selectedLevel].clueCount
       ? "COLLECT CLUES · CLICK TO MOVE"
       : "FOLLOW THE COMPASS · CLICK TO MOVE";
@@ -305,25 +403,35 @@
     navigationHint.textContent = message;
   }
 
-  function effectiveCompassAccuracy() {
-    return Math.min(1, compassAccuracy + cluesFound * 0.1);
+  function effectiveCompassAccuracy(targetIndex = 0) {
+    return Math.min(1, compassAccuracy + targetCluesFound[targetIndex] * 0.1);
   }
 
   function updateClueHud() {
-    const effectiveAccuracy = Math.round(effectiveCompassAccuracy() * 100);
-    accuracyValue.textContent = `${effectiveAccuracy}%`;
+    const level = levels[selectedLevel];
+    const effectiveAccuracies = Array.from(
+      { length: level.treasureCount },
+      (_, targetIndex) => Math.round(effectiveCompassAccuracy(targetIndex) * 100),
+    );
+    accuracyValue.textContent = level.treasureCount > 1
+      ? `${effectiveAccuracies[0]}% / ${effectiveAccuracies[1]}%`
+      : `${effectiveAccuracies[0]}%`;
     accuracySlider.setAttribute(
       "aria-valuetext",
-      `${accuracySlider.value}% selected, ${effectiveAccuracy}% effective`,
+      level.treasureCount > 1
+        ? `${accuracySlider.value}% selected; target A ${effectiveAccuracies[0]}%, target B ${effectiveAccuracies[1]}% effective`
+        : `${accuracySlider.value}% selected, ${effectiveAccuracies[0]}% effective`,
     );
-    clueProgress.textContent = `ANCIENT CLUES ${cluesFound} / ${levels[selectedLevel].clueCount}`;
+    clueProgress.textContent = `ANCIENT CLUES ${cluesFound} / ${level.clueCount}`;
   }
 
   function updateObjectiveHud() {
     if (lost) {
       objectiveText.textContent = "TIME UP · Restart to try again";
-    } else if (found) {
-      objectiveText.textContent = "EXPEDITION COMPLETE · TREASURE RECOVERED";
+    } else     if (found) {
+      objectiveText.textContent = levels[selectedLevel].treasureCount > 1
+        ? "EXPEDITION COMPLETE · BOTH TREASURES RECOVERED"
+        : "EXPEDITION COMPLETE · TREASURE RECOVERED";
     } else if (selectedLevel === 0) {
       const objectives = [
         "STEP 1 · Main trail to hidden clue one",
@@ -331,6 +439,10 @@
         "FINAL · Follow compass bearing to treasure",
       ];
       objectiveText.textContent = objectives[cluesFound];
+    } else if (levels[selectedLevel].treasureCount > 1) {
+      const recovered = treasures.filter((treasure) => treasure.found).length;
+      const cluesPerTreasure = levels[selectedLevel].cluesPerTreasure;
+      objectiveText.textContent = `TARGETS ${recovered}/2 · A ${targetCluesFound[0]}/${cluesPerTreasure} · B ${targetCluesFound[1]}/${cluesPerTreasure}`;
     } else if (cluesFound < levels[selectedLevel].clueCount) {
       objectiveText.textContent = `COLLECT CLUES · ${cluesFound}/${levels[selectedLevel].clueCount}`;
     } else {
@@ -381,64 +493,72 @@
     openDialog("timeUp");
   }
 
-  function getSearchEstimate() {
-    if (cluesFound === 0) return null;
-    const offsets = levels[selectedLevel].clueCount === 2 ? [0, 34, 5] : [0, 52, 25, 7];
-    const radii = levels[selectedLevel].clueCount === 2 ? [0, 74, 23] : [0, 100, 56, 27];
+  function getSearchEstimate(targetIndex) {
+    const cluesForTarget = targetCluesFound[targetIndex];
+    if (cluesForTarget === 0) return null;
+    const treasure = treasures[targetIndex];
+    const offsets = levels[selectedLevel].cluesPerTreasure === 2 ? [0, 34, 5] : [0, 52, 25, 7];
+    const radii = levels[selectedLevel].cluesPerTreasure === 2 ? [0, 74, 23] : [0, 100, 56, 27];
     const towardCenter = Math.atan2(ISLAND.y - treasure.y, ISLAND.x - treasure.x) + 0.32;
     return {
-      x: Math.max(12, Math.min(WORLD.width - 12, treasure.x + Math.cos(towardCenter) * offsets[cluesFound])),
-      y: Math.max(12, Math.min(WORLD.height - 12, treasure.y + Math.sin(towardCenter) * offsets[cluesFound])),
-      radius: radii[cluesFound],
+      x: Math.max(12, Math.min(WORLD.width - 12, treasure.x + Math.cos(towardCenter) * offsets[cluesForTarget])),
+      y: Math.max(12, Math.min(WORLD.height - 12, treasure.y + Math.sin(towardCenter) * offsets[cluesForTarget])),
+      radius: radii[cluesForTarget],
     };
   }
 
   function drawTreasureSearchArea(time) {
-    const estimate = getSearchEstimate();
-    if (!estimate || found) return;
-    const pulse = reducedMotion ? 0 : Math.sin(time * 0.0025) * 2;
-    context.save();
-    context.globalAlpha = 0.72;
-    const area = context.createRadialGradient(estimate.x, estimate.y, 2, estimate.x, estimate.y, estimate.radius + pulse);
-    area.addColorStop(0, "rgb(238 196 108 / 20%)");
-    area.addColorStop(0.75, "rgb(238 196 108 / 10%)");
-    area.addColorStop(1, "rgb(238 196 108 / 0%)");
-    context.fillStyle = area;
-    context.beginPath();
-    context.arc(estimate.x, estimate.y, estimate.radius + pulse, 0, Math.PI * 2);
-    context.fill();
-
-    context.strokeStyle = "rgb(185 112 63 / 78%)";
-    context.lineWidth = 1.4;
-    context.setLineDash([5, 5]);
-    context.lineDashOffset = reducedMotion ? 0 : -time * 0.009;
-    context.beginPath();
-    context.arc(estimate.x, estimate.y, estimate.radius + pulse, 0, Math.PI * 2);
-    context.stroke();
-    context.setLineDash([]);
-    context.strokeStyle = "rgb(255 244 211 / 82%)";
-    context.lineWidth = 1;
-    for (let tick = 0; tick < 4; tick += 1) {
-      const angle = tick * Math.PI / 2;
-      const innerRadius = estimate.radius - 5;
-      const outerRadius = estimate.radius + 4;
+    for (let targetIndex = 0; targetIndex < treasures.length; targetIndex += 1) {
+      const estimate = getSearchEstimate(targetIndex);
+      if (!estimate || treasures[targetIndex].found) continue;
+      const pulse = reducedMotion ? 0 : Math.sin(time * 0.0025 + targetIndex) * 2;
+      const centerColor = targetIndex === 0 ? "rgb(238 196 108 / 20%)" : "rgb(104 183 177 / 22%)";
+      const edgeColor = targetIndex === 0 ? "rgb(238 196 108 / 10%)" : "rgb(104 183 177 / 11%)";
+      const lineColor = targetIndex === 0 ? "rgb(185 112 63 / 78%)" : "rgb(52 124 126 / 82%)";
+      context.save();
+      context.globalAlpha = 0.72;
+      const area = context.createRadialGradient(estimate.x, estimate.y, 2, estimate.x, estimate.y, estimate.radius + pulse);
+      area.addColorStop(0, centerColor);
+      area.addColorStop(0.75, edgeColor);
+      area.addColorStop(1, targetIndex === 0 ? "rgb(238 196 108 / 0%)" : "rgb(104 183 177 / 0%)");
+      context.fillStyle = area;
       context.beginPath();
-      context.moveTo(estimate.x + Math.cos(angle) * innerRadius, estimate.y + Math.sin(angle) * innerRadius);
-      context.lineTo(estimate.x + Math.cos(angle) * outerRadius, estimate.y + Math.sin(angle) * outerRadius);
+      context.arc(estimate.x, estimate.y, estimate.radius + pulse, 0, Math.PI * 2);
+      context.fill();
+
+      context.strokeStyle = lineColor;
+      context.lineWidth = 1.4;
+      context.setLineDash([5, 5]);
+      context.lineDashOffset = reducedMotion ? 0 : -time * 0.009;
+      context.beginPath();
+      context.arc(estimate.x, estimate.y, estimate.radius + pulse, 0, Math.PI * 2);
       context.stroke();
+      context.setLineDash([]);
+      context.strokeStyle = "rgb(255 244 211 / 82%)";
+      context.lineWidth = 1;
+      for (let tick = 0; tick < 4; tick += 1) {
+        const angle = tick * Math.PI / 2;
+        const innerRadius = estimate.radius - 5;
+        const outerRadius = estimate.radius + 4;
+        context.beginPath();
+        context.moveTo(estimate.x + Math.cos(angle) * innerRadius, estimate.y + Math.sin(angle) * innerRadius);
+        context.lineTo(estimate.x + Math.cos(angle) * outerRadius, estimate.y + Math.sin(angle) * outerRadius);
+        context.stroke();
+      }
+      context.restore();
     }
-    context.restore();
   }
 
   function drawClue(clue, time) {
     const bob = reducedMotion ? 0 : Math.sin(time * 0.002 + clue.x) * 1.3;
     const pulse = reducedMotion ? 0 : Math.sin(time * 0.003 + clue.y) * 2;
+    const secondaryTarget = levels[selectedLevel].treasureCount > 1 && clue.targetIndex === 1;
     context.save();
     context.translate(clue.x, clue.y + bob);
 
     const glow = context.createRadialGradient(0, 0, 1, 0, 0, 24 + pulse);
-    glow.addColorStop(0, "rgb(255 233 163 / 43%)");
-    glow.addColorStop(1, "rgb(255 233 163 / 0%)");
+    glow.addColorStop(0, secondaryTarget ? "rgb(134 219 211 / 43%)" : "rgb(255 233 163 / 43%)");
+    glow.addColorStop(1, secondaryTarget ? "rgb(134 219 211 / 0%)" : "rgb(255 233 163 / 0%)");
     context.fillStyle = glow;
     context.beginPath();
     context.arc(0, 0, 24 + pulse, 0, Math.PI * 2);
@@ -477,10 +597,13 @@
 
   function collectNearbyClues(time) {
     let collected = false;
+    let lastCollectedTarget = 0;
     activeClues().forEach((clue) => {
       if (clue.collected || Math.hypot(player.x - clue.x, player.y - clue.y) > PLAYER_RADIUS + clue.radius + 3) return;
       clue.collected = true;
       cluesFound += 1;
+      targetCluesFound[clue.targetIndex] += 1;
+      lastCollectedTarget = clue.targetIndex;
       collected = true;
     });
     if (!collected) return false;
@@ -490,12 +613,9 @@
         ? "Step one complete. Follow the main trail to uncover the second clue."
         : "Step two complete. Your compass points to the treasure search area.";
     } else {
-      const messages = [
-        "First clue found. Your bearing sharpens and a search area appears.",
-        "Second clue found. The compass steadies and the search area narrows.",
-        "Final clue found. Your bearing is clear and the search area is small.",
-      ];
-      clueMessage = messages[cluesFound - 1];
+      const targetLabel = lastCollectedTarget === 0 ? "A" : "B";
+      const targetClueCount = targetCluesFound[lastCollectedTarget];
+      clueMessage = `Target ${targetLabel} clue ${targetClueCount} found. Its bearing sharpens and search area narrows.`;
     }
     clueNoticeUntil = time + 2800;
     updateClueHud();
@@ -562,8 +682,8 @@
     context.restore();
   }
 
-  function placeTreasure() {
-    const { minDistance, maxDistance } = levels[selectedLevel];
+  function placeTreasures() {
+    const { minDistance, maxDistance, treasureCount } = levels[selectedLevel];
     const candidates = [];
     for (let y = 45; y < WORLD.height - 20; y += 12) {
       for (let x = 45; x < WORLD.width - 20; x += 12) {
@@ -572,8 +692,8 @@
           distance >= minDistance &&
           distance <= maxDistance &&
           isOnIsland(x, y, 30) &&
-          activeObstacles.every((obstacle) => Math.hypot(x - obstacle.x, y - obstacle.y) >= obstacle.radius + 34) &&
-          activeClues().every((clue) => Math.hypot(x - clue.x, y - clue.y) >= clue.radius + PLAYER_RADIUS + 48)
+          activeObstacles.every((obstacle) => Math.hypot(x - obstacle.x, y - obstacle.y) >= obstacle.radius + PLAYER_RADIUS + 8) &&
+          activeClues().every((clue) => Math.hypot(x - clue.x, y - clue.y) >= clue.radius + PLAYER_RADIUS + 24)
         ) {
           candidates.push({ x, y });
         }
@@ -583,15 +703,53 @@
     if (candidates.length === 0) {
       throw new Error(`No safe treasure locations for level "${levels[selectedLevel].name}".`);
     }
-    treasure = candidates[Math.floor(Math.random() * candidates.length)];
+    for (let index = candidates.length - 1; index > 0; index -= 1) {
+      const swapIndex = Math.floor(Math.random() * (index + 1));
+      [candidates[index], candidates[swapIndex]] = [candidates[swapIndex], candidates[index]];
+    }
+
+    const reachableCandidates = [];
+    for (const candidate of candidates) {
+      if (!findMousePath(candidate)) continue;
+      if (treasureCount === 1) {
+        treasures = [{ ...candidate, found: false }];
+        return;
+      }
+      const separatedCandidate = reachableCandidates.find((placed) =>
+        Math.hypot(candidate.x - placed.x, candidate.y - placed.y) >= MIN_TARGET_SEPARATION,
+      );
+      if (separatedCandidate) {
+        treasures = [
+          { ...separatedCandidate, found: false },
+          { ...candidate, found: false },
+        ];
+        return;
+      }
+      reachableCandidates.push(candidate);
+    }
+    throw new Error(
+      `Could not place separated reachable treasures for level "${levels[selectedLevel].name}" ` +
+      `(${reachableCandidates.length} reachable positions among ${candidates.length} safe positions).`,
+    );
   }
 
   function startNewSearch() {
-    activeObstacles = selectedLevel === 0
+    const levelObstacles = selectedLevel === 0
       ? obstacles.filter((obstacle) => obstacle.beginner)
       : selectedLevel === 1
         ? [...obstacles, ...openWatersObstacles]
         : obstacles;
+    activeDynamicObstacles = selectedLevel === 0
+      ? []
+      : movingHazardRoutes.map((route) => ({
+        ...(route.from || { x: route.x, y: route.y }),
+        radius: route.radius,
+        type: route.type,
+        route,
+        active: true,
+        phase: 0,
+      }));
+    activeObstacles = [...levelObstacles, ...activeDynamicObstacles];
     player.x = 435;
     player.y = 315;
     player.vx = 0;
@@ -599,10 +757,17 @@
     player.facing = 0;
     player.stepPhase = 0;
     player.moving = false;
+    hazardNoticeUntil = 0;
+    hazardNoticeText = "";
+    lastHazardContactTime = -Infinity;
     found = false;
     lost = false;
     discoveryTime = 0;
+    discoveryPosition = { x: player.x, y: player.y };
+    discoveryTargetIndex = 0;
     cluesFound = 0;
+    targetCluesFound = [0, 0];
+    searchAwardPoints = 0;
     clueMessage = "";
     clueNoticeUntil = 0;
     clues.forEach((clue) => {
@@ -614,7 +779,8 @@
     scoreAward.textContent = "";
     keys.clear();
     clearMouseCourse();
-    placeTreasure();
+    updateDynamicObstacles(performance.now());
+    placeTreasures();
     updateClueHud();
     updateObjectiveHud();
     statusText.textContent = "Find your bearings, explorer.";
@@ -1208,6 +1374,114 @@
     context.restore();
   }
 
+  function drawRoamingEnemy(object, time) {
+    const stride = reducedMotion ? 0 : Math.sin(time * 0.012) * 1.2;
+    context.save();
+    context.translate(object.x, object.y);
+    context.scale(object.heading < 0 ? -1 : 1, 1);
+    context.fillStyle = "rgb(35 31 24 / 31%)";
+    context.beginPath();
+    context.ellipse(0, 9, 15, 5, 0, 0, Math.PI * 2);
+    context.fill();
+
+    context.strokeStyle = "#49362d";
+    context.lineWidth = 3;
+    context.lineCap = "round";
+    context.beginPath();
+    context.moveTo(-7, 3);
+    context.lineTo(-8, 8 + stride);
+    context.moveTo(6, 3);
+    context.lineTo(7, 8 - stride);
+    context.stroke();
+    context.fillStyle = "#755044";
+    context.beginPath();
+    context.ellipse(-1, -1, 11, 7, -0.08, 0, Math.PI * 2);
+    context.fill();
+    context.fillStyle = "#9b7156";
+    context.beginPath();
+    context.ellipse(7, -5, 7, 6, 0.18, 0, Math.PI * 2);
+    context.fill();
+    context.fillStyle = "#50392f";
+    context.beginPath();
+    context.moveTo(3, -9);
+    context.lineTo(2, -14);
+    context.lineTo(7, -10);
+    context.moveTo(10, -9);
+    context.lineTo(15, -12);
+    context.lineTo(13, -6);
+    context.fill();
+    context.fillStyle = "#e5c587";
+    context.beginPath();
+    context.moveTo(12, -1);
+    context.lineTo(17, 1);
+    context.lineTo(12, 2);
+    context.fill();
+    context.fillStyle = "#ffd98c";
+    context.beginPath();
+    context.arc(9, -6, 1.2, 0, Math.PI * 2);
+    context.fill();
+    context.restore();
+  }
+
+  function drawMovingTrap(object, time) {
+    const angle = reducedMotion ? 0.18 : Math.sin(time * 0.004 + object.phase * Math.PI) * 0.36;
+    context.save();
+    context.translate(object.x, object.y);
+    context.rotate(angle);
+    context.fillStyle = "rgb(43 35 25 / 35%)";
+    context.beginPath();
+    context.ellipse(0, 5, 16, 7, 0, 0, Math.PI * 2);
+    context.fill();
+    context.fillStyle = "#654c35";
+    context.fillRect(-14, -4, 28, 7);
+    context.fillStyle = "#a58a61";
+    context.fillRect(-13, -3, 26, 3);
+    context.fillStyle = "#c3b28c";
+    for (let spike = -1; spike <= 1; spike += 1) {
+      context.beginPath();
+      context.moveTo(spike * 8 - 3, -3);
+      context.lineTo(spike * 8, -10);
+      context.lineTo(spike * 8 + 3, -3);
+      context.closePath();
+      context.fill();
+    }
+    context.strokeStyle = "rgb(213 116 68 / 65%)";
+    context.lineWidth = 1;
+    context.beginPath();
+    context.ellipse(0, 0, 18, 12, 0, 0, Math.PI * 2);
+    context.stroke();
+    context.restore();
+  }
+
+  function drawSteamVent(object, time) {
+    const pulse = reducedMotion ? 0.45 : (Math.sin(time * 0.006) + 1) * 0.5;
+    context.save();
+    context.translate(object.x, object.y);
+    context.fillStyle = "rgb(36 38 32 / 30%)";
+    context.beginPath();
+    context.ellipse(1, 4, 17, 11, 0, 0, Math.PI * 2);
+    context.fill();
+    context.fillStyle = object.active ? "#574439" : "#51483b";
+    context.beginPath();
+    context.ellipse(0, 0, 15, 10, 0, 0, Math.PI * 2);
+    context.fill();
+    context.strokeStyle = object.active ? "#e58a55" : "#99805b";
+    context.lineWidth = 2;
+    context.stroke();
+    context.fillStyle = object.active ? `rgba(255, 159, 91, ${0.35 + pulse * 0.3})` : "#302f29";
+    context.beginPath();
+    context.ellipse(0, 0, 8, 4, 0, 0, Math.PI * 2);
+    context.fill();
+    if (object.active) {
+      context.fillStyle = `rgba(238, 223, 194, ${0.2 + pulse * 0.2})`;
+      context.beginPath();
+      context.ellipse(-2, -14 - pulse * 4, 6, 10, -0.15, 0, Math.PI * 2);
+      context.ellipse(4, -20 - pulse * 5, 4, 7, 0.12, 0, Math.PI * 2);
+      context.fill();
+    }
+    context.restore();
+  }
+
   function drawRelicChest(x, y, radius) {
     context.save();
     context.translate(x, y);
@@ -1358,14 +1632,17 @@
     context.restore();
   }
 
-  function drawTreasure(time) {
+  function drawTreasure(time, treasure, targetIndex) {
     context.save();
     context.translate(treasure.x, treasure.y);
     const phase = reducedMotion ? 0 : time;
     const pulse = reducedMotion ? 0 : Math.sin(time * 0.004) * 3;
+    const treasureGlow = targetIndex === 0
+      ? ["rgb(255 225 142 / 52%)", "rgb(255 205 105 / 0%)"]
+      : ["rgb(136 222 215 / 55%)", "rgb(104 183 177 / 0%)"];
     const glow = context.createRadialGradient(0, -3, 3, 0, -3, 34 + pulse);
-    glow.addColorStop(0, "rgb(255 225 142 / 52%)");
-    glow.addColorStop(1, "rgb(255 205 105 / 0%)");
+    glow.addColorStop(0, treasureGlow[0]);
+    glow.addColorStop(1, treasureGlow[1]);
     context.fillStyle = glow;
     context.beginPath();
     context.arc(0, -3, 34 + pulse, 0, Math.PI * 2);
@@ -1439,7 +1716,7 @@
   }
 
   function drawDiscoveryEffect(time) {
-    if (!found || reducedMotion) return;
+    if (!discoveryTime || reducedMotion) return;
     const elapsed = time - discoveryTime;
     const duration = 1150;
     if (elapsed < 0 || elapsed >= duration) return;
@@ -1450,17 +1727,18 @@
     context.strokeStyle = "#fff0b9";
     context.lineWidth = Math.max(0.6, (1 - progress) * 3);
     context.beginPath();
-    context.arc(treasure.x, treasure.y, 18 + progress * 82, 0, Math.PI * 2);
+    context.arc(discoveryPosition.x, discoveryPosition.y, 18 + progress * 82, 0, Math.PI * 2);
     context.stroke();
 
     for (let spark = 0; spark < 16; spark += 1) {
       const angle = (spark / 16) * Math.PI * 2;
       const radius = 14 + progress * (42 + (spark % 3) * 8);
-      context.fillStyle = spark % 3 === 0 ? "#fff0b9" : "#e8ae58";
+      if (spark % 3 === 0) context.fillStyle = "#fff0b9";
+      else context.fillStyle = discoveryTargetIndex === 0 ? "#e8ae58" : "#6ab6b3";
       context.beginPath();
       context.arc(
-        treasure.x + Math.cos(angle) * radius,
-        treasure.y + Math.sin(angle) * radius,
+        discoveryPosition.x + Math.cos(angle) * radius,
+        discoveryPosition.y + Math.sin(angle) * radius,
         Math.max(0.7, 2 - progress * 1.2),
         0,
         Math.PI * 2,
@@ -1526,7 +1804,9 @@
     activeClues()
       .filter((clue) => !clue.collected && isClueVisible(clue))
       .forEach((clue) => foreground.push({ ...clue, type: "clue" }));
-    if (found) foreground.push({ ...treasure, type: "treasure" });
+    treasures.forEach((treasure, targetIndex) => {
+      if (treasure.found) foreground.push({ ...treasure, targetIndex, type: "treasure" });
+    });
     foreground.push({ x: player.x, y: player.y, type: "player" });
     foreground.sort((first, second) => first.y - second.y);
     foreground.forEach((object) => {
@@ -1535,9 +1815,12 @@
       else if (object.type === "ruins") drawRuins(object.x, object.y, object.radius);
       else if (object.type === "temple") drawTemple(object.x, object.y, object.radius);
       else if (object.type === "hazard") drawHazard(object.x, object.y, object.radius, time);
+      else if (object.type === "enemy") drawRoamingEnemy(object, time);
+      else if (object.type === "trap") drawMovingTrap(object, time);
+      else if (object.type === "vent") drawSteamVent(object, time);
       else if (object.type === "cache") drawRelicChest(object.x, object.y, object.radius);
       else if (object.type === "clue") drawClue(object, time);
-      else if (object.type === "treasure") drawTreasure(time);
+      else if (object.type === "treasure") drawTreasure(time, object, object.targetIndex);
       else drawPlayer(time);
     });
     drawDiscoveryEffect(time);
@@ -1816,7 +2099,7 @@
     const levelDescription = openWatersButton.querySelector(".level-copy small");
     if (levelDescription) {
       levelDescription.textContent = levelTwoUnlocked
-        ? "Dense jungle · temples · hazardous bogs"
+        ? "Two targets · dual compass · jungle"
         : "Complete Level 1 to unlock";
     }
   }
@@ -1841,7 +2124,7 @@
       summary.textContent = `The Shallows is complete in ${formatElapsedTime(displayedElapsedSeconds)}. You earned ${award} points; Open Waters is unlocked.`;
       nextLevelButton.hidden = false;
     } else {
-      summary.textContent = `${levels[selectedLevel].name} complete in ${formatElapsedTime(displayedElapsedSeconds)}. You earned ${award} points.`;
+      summary.textContent = `${levels[selectedLevel].name} complete: both treasures recovered in ${formatElapsedTime(displayedElapsedSeconds)}. You earned ${award} points.`;
       nextLevelButton.hidden = true;
     }
     restartLevelButton.textContent = `Replay ${levels[selectedLevel].name}`;
@@ -1868,82 +2151,182 @@
     oscillator.stop(now + duration);
   }
 
-  function updateReadout(time) {
-    if (found || lost) return;
-    const dx = treasure.x - player.x;
-    const dy = treasure.y - player.y;
+  function getTargetReadout(targetIndex, time) {
+    const target = treasures[targetIndex];
+    const dx = target.x - player.x;
+    const dy = target.y - player.y;
     const distance = Math.hypot(dx, dy);
-    const accuracy = effectiveCompassAccuracy();
-    const level = distance < 48 + cluesFound * 12
+    const cluesForTarget = targetCluesFound[targetIndex];
+    const accuracy = effectiveCompassAccuracy(targetIndex);
+    const signal = distance < 48 + cluesForTarget * 12
       ? 4
-      : distance < 105 + cluesFound * 20
+      : distance < 105 + cluesForTarget * 20
         ? 3
-        : distance < 180 + cluesFound * 30
+        : distance < 180 + cluesForTarget * 30
           ? 2
-          : distance < 280 + cluesFound * 35
+          : distance < 280 + cluesForTarget * 35
             ? 1
             : 0;
     const trueDirection = (Math.atan2(dx, -dy) * (180 / Math.PI) + 360) % 360;
     const deviation = reducedMotion
       ? 0
-      : Math.sin(time * 0.0012 + distance * 0.017) * (1 - accuracy) * 24;
+      : Math.sin(time * 0.0012 + distance * 0.017 + targetIndex * 2.4) * (1 - accuracy) * 24;
     const direction = (trueDirection + deviation + 360) % 360;
     const bearing = Math.round(direction) % 360;
-    const directionLabels = cluesFound > 0 ? PRECISE_BEARING_LABELS : BEARING_LABELS;
-    const directionClues = cluesFound > 0 ? PRECISE_CLUE_DIRECTIONS : CLUE_DIRECTIONS;
+    const directionLabels = cluesForTarget > 0 ? PRECISE_BEARING_LABELS : BEARING_LABELS;
+    const directionClues = cluesForTarget > 0 ? PRECISE_CLUE_DIRECTIONS : CLUE_DIRECTIONS;
     const directionIndex = Math.round(bearing / (360 / directionLabels.length)) % directionLabels.length;
     const distanceStep = 1 + Math.round((1 - accuracy) * 14);
     const indicatedDistance = Math.round(distance / 4 / distanceStep) * distanceStep;
+    return {
+      distance,
+      signal,
+      direction,
+      bearing,
+      directionLabel: directionLabels[directionIndex],
+      directionClue: directionClues[directionIndex],
+      indicatedDistance: Math.max(0, indicatedDistance),
+    };
+  }
 
-    compassNeedle.style.transform = `rotate(${direction}deg)`;
-    bearingText.textContent = `${directionLabels[directionIndex]} · ${String(bearing).padStart(3, "0")}°`;
-    distanceText.innerHTML = `${Math.max(0, indicatedDistance)} <span>m</span>`;
-    signalBars.dataset.level = String(level);
-    signalLevel.textContent = ["NONE", "FAINT", "LOW", "STRONG", "CLOSE"][level];
+  function recoverTreasure(targetIndex, time) {
+    const target = treasures[targetIndex];
+    if (target.found) return;
+    updateTimer(time);
+    if (lost) return;
 
-    if (distance < 24 + cluesFound * 4) {
-      updateTimer(time);
-      if (lost) return;
-      found = true;
-      discoveryTime = time;
+    target.found = true;
+    discoveryTime = time;
+    discoveryPosition = { x: target.x, y: target.y };
+    discoveryTargetIndex = targetIndex;
+    const cluesForTarget = targetCluesFound[targetIndex];
+    const award = 100 + selectedLevel * 50 + cluesForTarget * 25;
+    searchAwardPoints += award;
+    rewardPoints += award;
+    scoreValue.textContent = rewardPoints.toLocaleString();
+    scoreAward.textContent = `+${award} pts`;
+    playTone(880, 0.24);
+    playTone(1120, 0.32);
+
+    const allTreasuresFound = treasures.every((treasure) => treasure.found);
+    if (!allTreasuresFound) {
       player.vx = 0;
       player.vy = 0;
       player.moving = false;
       keys.clear();
-      const award = 100 + selectedLevel * 50 + cluesFound * 25;
-      rewardPoints += award;
-      scoreValue.textContent = rewardPoints.toLocaleString();
-      scoreAward.textContent = `+${award} pts`;
-      if (selectedLevel === 0) unlockLevelTwo();
+      clearMouseCourse(`TARGET ${targetIndex === 0 ? "A" : "B"} FOUND · FOLLOW THE OTHER COMPASS`);
+      statusText.textContent = `Target ${targetIndex === 0 ? "A" : "B"} recovered. Follow the other compass to find the second chest.`;
+      levelIndicator.textContent = `${levels[selectedLevel].name.toUpperCase()} · ONE TREASURE RECOVERED`;
       updateObjectiveHud();
-      levelIndicator.textContent = `${levels[selectedLevel].name.toUpperCase()} · TREASURE RECOVERED`;
-      clearMouseCourse(`TREASURE FOUND · +${award} POINTS`);
-      statusText.textContent = `Treasure recovered! ${award} reward points earned.`;
-      resetButton.innerHTML = '<span aria-hidden="true">↻</span> Restart this level';
-      bearingText.textContent = "TREASURE FOUND";
-      distanceText.textContent = "FOUND";
-      signalBars.dataset.level = "4";
-      signalLevel.textContent = "FOUND";
-      compassNeedle.style.transform = "rotate(0deg)";
-      playTone(880, 0.24);
-      playTone(1120, 0.32);
-      showLevelResult(award);
+      updateClueHud();
+      return;
+    }
+
+    found = true;
+    player.vx = 0;
+    player.vy = 0;
+    player.moving = false;
+    keys.clear();
+    if (selectedLevel === 0) unlockLevelTwo();
+    updateObjectiveHud();
+    levelIndicator.textContent = `${levels[selectedLevel].name.toUpperCase()} · TREASURES RECOVERED`;
+    clearMouseCourse(`ALL TREASURES FOUND · +${searchAwardPoints} POINTS`);
+    statusText.textContent = `Both treasures recovered! You earned ${searchAwardPoints} reward points.`;
+    resetButton.innerHTML = '<span aria-hidden="true">↻</span> Restart this level';
+    bearingText.textContent = "ALL TARGETS FOUND";
+    distanceText.textContent = "FOUND";
+    signalBars.dataset.level = "4";
+    signalLevel.textContent = "FOUND";
+    compassNeedle.classList.remove("compass-needle-focus-b");
+    compassNeedle.style.transform = "rotate(0deg)";
+    secondaryCompassNeedle.hidden = true;
+    targetReadoutRows.forEach((row) => {
+      row.dataset.found = "true";
+      row.setAttribute("aria-label", `Target ${row.dataset.targetReading === "0" ? "A" : "B"} recovered`);
+      row.querySelector("[data-target-bearing]").textContent = "FOUND";
+      row.querySelector("[data-target-distance]").textContent = "RECOVERED";
+    });
+    playTone(1120, 0.32);
+    showLevelResult(searchAwardPoints);
+  }
+
+  function updateReadout(time) {
+    if (found || lost) return;
+    const targetReadouts = treasures.map((target, index) =>
+      target.found ? null : getTargetReadout(index, time),
+    );
+    const activeTargetIndex = targetReadouts.findIndex((readout) => readout !== null);
+    const activeReadout = targetReadouts[activeTargetIndex];
+    const multiTarget = levels[selectedLevel].treasureCount > 1;
+
+    dualTargetReadout.hidden = !multiTarget;
+    secondaryCompassNeedle.hidden = !multiTarget;
+    distanceLabel.textContent = multiTarget ? "TARGET DISTANCE" : "TREASURE DISTANCE";
+    if (multiTarget) {
+      const otherTargetIndex = activeTargetIndex === 0 ? 1 : 0;
+      targetReadoutRows.forEach((row, targetIndex) => {
+        const readout = targetReadouts[targetIndex];
+        row.dataset.found = String(treasures[targetIndex].found);
+        row.setAttribute(
+          "aria-label",
+          readout
+            ? `Target ${targetIndex === 0 ? "A" : "B"}: bearing ${readout.directionLabel} ${readout.bearing} degrees, distance about ${readout.indicatedDistance} meters, signal ${["none", "faint", "low", "strong", "close"][readout.signal]}`
+            : `Target ${targetIndex === 0 ? "A" : "B"} recovered`,
+        );
+        row.querySelector("[data-target-bearing]").textContent = readout
+          ? `${readout.directionLabel} ${String(readout.bearing).padStart(3, "0")}°`
+          : "FOUND";
+        row.querySelector("[data-target-distance]").textContent = readout
+          ? `${readout.indicatedDistance} m`
+          : "RECOVERED";
+      });
+      compassNeedle.classList.toggle("compass-needle-focus-b", activeTargetIndex === 1);
+      compassNeedle.style.transform = `rotate(${activeReadout.direction}deg)`;
+      secondaryCompassNeedle.hidden = !targetReadouts[otherTargetIndex];
+      if (targetReadouts[otherTargetIndex]) {
+        secondaryCompassNeedle.style.transform = `rotate(${targetReadouts[otherTargetIndex].direction}deg)`;
+      }
+    } else {
+      compassNeedle.classList.remove("compass-needle-focus-b");
+      compassNeedle.style.transform = `rotate(${activeReadout.direction}deg)`;
+    }
+
+    bearingText.textContent = multiTarget
+      ? `${activeTargetIndex === 0 ? "A" : "B"} · ${activeReadout.directionLabel} · ${String(activeReadout.bearing).padStart(3, "0")}°`
+      : `${activeReadout.directionLabel} · ${String(activeReadout.bearing).padStart(3, "0")}°`;
+    distanceText.innerHTML = `${activeReadout.indicatedDistance} <span>m</span>`;
+    signalBars.dataset.level = String(activeReadout.signal);
+    signalLevel.textContent = ["NONE", "FAINT", "LOW", "STRONG", "CLOSE"][activeReadout.signal];
+
+    targetReadouts.forEach((readout, targetIndex) => {
+      if (readout && readout.distance < 24 + targetCluesFound[targetIndex] * 4) {
+        recoverTreasure(targetIndex, time);
+      }
+    });
+    if (found || lost || targetReadouts.some((readout, index) => readout && treasures[index].found)) {
+      lastReadoutTime = time;
+      return;
+    }
+
+    if (time < hazardNoticeUntil) {
+      statusText.textContent = hazardNoticeText;
     } else if (time < clueNoticeUntil) {
       statusText.textContent = clueMessage;
-    } else if (distance < 80) {
-      statusText.textContent = `Treasure is close. Search just ${directionClues[directionIndex]} of the trail.`;
-    } else if (distance < 180) {
-      statusText.textContent = `A warm signal lies ${directionClues[directionIndex]}; follow the path toward the ruins.`;
-    } else if (distance < 300) {
-      statusText.textContent = `Faint signal ${directionClues[directionIndex]}. Stay on the old trail.`;
+    } else if (activeReadout.distance < 80) {
+      statusText.textContent = `Target ${activeTargetIndex === 0 ? "A" : "B"} is close. Search ${activeReadout.directionClue} of the trail.`;
+    } else if (activeReadout.distance < 180) {
+      statusText.textContent = `Target ${activeTargetIndex === 0 ? "A" : "B"} signal lies ${activeReadout.directionClue}; follow the path toward the ruins.`;
+    } else if (activeReadout.distance < 300) {
+      statusText.textContent = `Faint signal to target ${activeTargetIndex === 0 ? "A" : "B"} ${activeReadout.directionClue}. Stay on the old trail.`;
     } else {
-      statusText.textContent = `Head ${directionClues[directionIndex]}; the needle leads deeper into the island.`;
+      statusText.textContent = `Head ${activeReadout.directionClue} toward target ${activeTargetIndex === 0 ? "A" : "B"}.`;
     }
     lastReadoutTime = time;
   }
 
   function update(delta, time) {
     if (found || lost) return;
+    resolveDynamicCollision(time);
     let horizontal = 0;
     let vertical = 0;
     if (keys.has("ArrowLeft") || keys.has("a")) horizontal -= 1;
@@ -1979,10 +2362,18 @@
     const previousY = player.y;
     const nextX = player.x + player.vx * delta;
     const nextY = player.y + player.vy * delta;
-    if (canStandAt(nextX, player.y)) player.x = nextX;
-    else player.vx = 0;
-    if (canStandAt(player.x, nextY)) player.y = nextY;
-    else player.vy = 0;
+    const horizontalObstacle = getBlockingObstacleAt(nextX, player.y);
+    if (isOnIsland(nextX, player.y) && !horizontalObstacle) player.x = nextX;
+    else {
+      reportHazardContact(horizontalObstacle, time);
+      player.vx = 0;
+    }
+    const verticalObstacle = getBlockingObstacleAt(player.x, nextY);
+    if (isOnIsland(player.x, nextY) && !verticalObstacle) player.y = nextY;
+    else {
+      reportHazardContact(verticalObstacle, time);
+      player.vy = 0;
+    }
 
     const speed = Math.hypot(player.vx, player.vy);
     player.moving = speed > 9;
@@ -2007,6 +2398,7 @@
     const delta = previousTime ? Math.min((time - previousTime) / 1000, 0.05) : 0;
     previousTime = time;
     if (mainMenu.hidden) {
+      updateDynamicObstacles(time);
       updateTimer(time);
       update(delta, time);
       draw(time);

@@ -312,6 +312,24 @@ h1 span {
   transition: transform 140ms ease-out;
 }
 
+.compass-needle-secondary {
+  z-index: 1;
+  opacity: 0.82;
+}
+
+.compass-needle-focus-b .needle-red {
+  border-bottom-color: #318b87;
+}
+
+.compass-needle-focus-b .needle-light {
+  border-top-color: #9fc9b9;
+}
+
+.compass-needle[hidden],
+.compass-needle-secondary[hidden] {
+  display: none;
+}
+
 .needle-red,
 .needle-light {
   width: 0;
@@ -326,6 +344,22 @@ h1 span {
 
 .needle-light {
   border-top: 18px solid #62786c;
+}
+
+.needle-secondary,
+.needle-secondary-light {
+  width: 0;
+  height: 0;
+  border-right: 4px solid transparent;
+  border-left: 4px solid transparent;
+}
+
+.needle-secondary {
+  border-bottom: 15px solid #318b87;
+}
+
+.needle-secondary-light {
+  border-top: 15px solid #9fc9b9;
 }
 
 .compass-pivot {
@@ -507,6 +541,41 @@ h1 span {
   color: #777a6e;
   font-family: "DM Sans", sans-serif;
   font-size: 11px;
+}
+
+.dual-target-readout {
+  display: grid;
+  gap: 3px;
+  margin-top: 5px;
+  color: #657c61;
+  font-family: "DM Mono", monospace;
+  font-size: 7px;
+}
+
+.dual-target-readout[hidden] {
+  display: none;
+}
+
+.dual-target-readout > div {
+  display: grid;
+  grid-template-columns: 10px 1fr auto;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.target-reading-label {
+  color: #a96843;
+  font-weight: 700;
+}
+
+.dual-target-readout > div[data-target-reading="1"] .target-reading-label {
+  color: #318b87;
+}
+
+.dual-target-readout > div[data-found="true"] {
+  color: #929184;
+  text-decoration: line-through;
 }
 
 .controls {
