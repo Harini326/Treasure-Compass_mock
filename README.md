@@ -17,10 +17,10 @@ Open `index.html` in a modern browser, or serve this folder with any static web 
 - Click or tap a clear spot on the island to chart an obstacle-aware route.
 - Adjust compass accuracy to trade steadier bearings and distance estimates for a more challenging search. On advanced charts, each clue improves that target's compass independently.
 - Find and walk over the hidden parchment clues. Each clue sharpens that treasure's compass bearing, improves its distance estimate and signal, and narrows its marked search area.
-- **The Shallows** is a two-step clue hunt with two clues that appear as you approach, a simple main trail, and fewer static obstacles.
+- **The Shallows** is a two-step clue hunt with two clues that appear as you approach, a simple main trail, and fewer static obstacles. Complete it within five minutes to unlock Open Waters.
 - **Open Waters** and **Deep Island** are advanced hunts with two simultaneous treasures and twin compass bearings. Open Waters features dense forests, ancient temples, branching trails, and quicksand bogs. Both advanced islands add roaming sentinels, moving spike traps, and timed steam vents. Hazards block movement without deducting score; wait for an opening or find another route.
 - **Deep Island** has two treasures, three clues for each, and a denser obstacle layout for a tougher search.
-- Follow the objective HUD from clue to clue, then use the straight compass bearing to the treasure. The Shallows has a five-minute limit; running out of time loses the search, and restart begins a fresh attempt.
+- Follow the objective HUD from clue to clue, then use the straight compass bearing to the treasure. The Shallows has a five-minute limit; Open Waters has six minutes to recover both treasures; Deep Island is untimed. Running out of time ends a timed search, and restart begins a fresh attempt.
 - Finding the Level 1 treasure wins the expedition and saves the Open Waters unlock in this browser. Use the completion dialog to continue or replay the level.
 - The elapsed timer freezes at discovery or timeout; score is shown alongside it and carries across searches.
 - Discover each hidden chest to earn reward points; harder levels and collected clues increase each treasure's reward.

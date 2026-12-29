@@ -246,7 +246,7 @@
             <li><span>03</span><p>Adjust compass accuracy to trade steadier bearings and distance estimates for a tougher search. On advanced charts, clues improve each target's compass separately.</p></li>
             <li><span>04</span><p>Find the clues to sharpen your bearing and reveal a smaller treasure search area. The Shallows has two clues; Open Waters has two for each target, and Deep Island has three for each.</p></li>
             <li><span>05</span><p>Open Waters and Deep Island hide two treasures at once. Follow both compass bearings and recover both chests to finish the hunt. Advanced islands have blocking bogs, roaming sentinels, moving spike traps, and timed steam vents. Hazards stop your movement; wait for an opening or take another route.</p></li>
-            <li><span>06</span><p>Follow the objective HUD for your next step. The Shallows timer tracks elapsed time and ends the hunt at five minutes; restart to try again. Your score carries across searches.</p></li>
+            <li><span>06</span><p>Follow the objective HUD for your next step. The Shallows has a five-minute limit; Open Waters gives you six minutes to recover both treasures. Deep Island is untimed. On timed charts, the timer tracks elapsed time and timeout ends the hunt, so restart to try again. Your score carries across searches.</p></li>
           </ul>
         </div>
 
@@ -265,9 +265,9 @@
         </div>
 
         <div id="time-up-template">
-          <p class="dialog-description">The five-minute Shallows timer has run out. Restart the level, collect both clues, and follow the compass to the treasure.</p>
+          <p class="dialog-description" data-time-up-description></p>
           <div class="result-actions">
-            <button class="dialog-action" type="button" data-restart-level>Restart The Shallows</button>
+            <button class="dialog-action" type="button" data-restart-level>Restart level</button>
             <button class="result-menu-button" type="button" data-return-menu>Return to main menu</button>
           </div>
         </div>

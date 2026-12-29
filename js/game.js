@@ -64,12 +64,11 @@
   const SPEED = 178;
   const ACCELERATION = 1040;
   const FRICTION = 1420;
-  const BEGINNER_TIME_LIMIT_SECONDS = 5 * 60;
   const LEVEL_TWO_UNLOCK_KEY = "treasure-compass.open-waters-unlocked";
   const levels = [
-    { name: "The Shallows", minDistance: 150, maxDistance: 245, treasureCount: 1, cluesPerTreasure: 2, clueCount: 2 },
-    { name: "Open Waters", minDistance: 245, maxDistance: 390, treasureCount: 2, cluesPerTreasure: 2, clueCount: 4 },
-    { name: "Deep Island", minDistance: 350, maxDistance: 470, treasureCount: 2, cluesPerTreasure: 3, clueCount: 6 },
+    { name: "The Shallows", minDistance: 150, maxDistance: 245, treasureCount: 1, cluesPerTreasure: 2, clueCount: 2, timeLimitSeconds: 5 * 60 },
+    { name: "Open Waters", minDistance: 245, maxDistance: 390, treasureCount: 2, cluesPerTreasure: 2, clueCount: 4, timeLimitSeconds: 6 * 60 },
+    { name: "Deep Island", minDistance: 350, maxDistance: 470, treasureCount: 2, cluesPerTreasure: 3, clueCount: 6, timeLimitSeconds: null },
   ];
   const keys = new Set();
   const player = { x: 435, y: 315, vx: 0, vy: 0, facing: 0, stepPhase: 0, moving: false };
@@ -458,17 +457,19 @@
 
   function renderTimer(elapsedSeconds) {
     timerValue.textContent = formatElapsedTime(elapsedSeconds);
+    const timeLimitSeconds = levels[selectedLevel].timeLimitSeconds;
     timerValue.classList.toggle(
       "is-urgent",
-      selectedLevel === 0 && elapsedSeconds >= BEGINNER_TIME_LIMIT_SECONDS - 60,
+      timeLimitSeconds !== null && elapsedSeconds >= timeLimitSeconds - 60,
     );
   }
 
   function updateTimer(time) {
     if (found || lost || !timerStartedAt) return;
     const elapsedSeconds = Math.max(0, Math.floor((time - timerStartedAt) / 1000));
-    if (selectedLevel === 0 && elapsedSeconds >= BEGINNER_TIME_LIMIT_SECONDS) {
-      displayedElapsedSeconds = BEGINNER_TIME_LIMIT_SECONDS;
+    const timeLimitSeconds = levels[selectedLevel].timeLimitSeconds;
+    if (timeLimitSeconds !== null && elapsedSeconds >= timeLimitSeconds) {
+      displayedElapsedSeconds = timeLimitSeconds;
       renderTimer(displayedElapsedSeconds);
       loseSearch();
       return;
@@ -481,14 +482,15 @@
   function loseSearch() {
     if (found || lost) return;
     lost = true;
+    const levelName = levels[selectedLevel].name;
     player.vx = 0;
     player.vy = 0;
     player.moving = false;
     keys.clear();
-    clearMouseCourse("TIME UP · RESTART THE SHALLOWS");
-    statusText.textContent = "Time is up. Restart The Shallows and try again.";
-    levelIndicator.textContent = "THE SHALLOWS · TIME EXPIRED";
-    resetButton.innerHTML = '<span aria-hidden="true">↻</span> Restart The Shallows';
+    clearMouseCourse(`TIME UP · RESTART ${levelName.toUpperCase()}`);
+    statusText.textContent = `Time is up. Restart ${levelName} and try again.`;
+    levelIndicator.textContent = `${levelName.toUpperCase()} · TIME EXPIRED`;
+    resetButton.innerHTML = `<span aria-hidden="true">↻</span> Restart ${levelName}`;
     updateObjectiveHud();
     openDialog("timeUp");
   }
@@ -785,7 +787,10 @@
     updateObjectiveHud();
     statusText.textContent = "Find your bearings, explorer.";
     resetButton.innerHTML = '<span aria-hidden="true">↻</span> Start a new search';
-    levelIndicator.textContent = `${levels[selectedLevel].name.toUpperCase()} · EXPEDITION IN PROGRESS`;
+    const level = levels[selectedLevel];
+    levelIndicator.textContent = level.timeLimitSeconds === null
+      ? `${level.name.toUpperCase()} · EXPEDITION IN PROGRESS`
+      : `${level.name.toUpperCase()} · ${level.timeLimitSeconds / 60}-MINUTE CHALLENGE`;
     updateReadout(performance.now());
     playTone(520, 0.09);
   }
@@ -2082,6 +2087,25 @@
     dialogContent.replaceChildren(...Array.from(template.children, (child) => child.cloneNode(true)));
     menuDialog.showModal();
 
+    if (view === "timeUp") {
+      const level = levels[selectedLevel];
+      if (level.timeLimitSeconds === null) {
+        throw new Error(`Cannot show a timeout dialog for untimed level "${level.name}".`);
+      }
+      const description = dialogContent.querySelector("[data-time-up-description]");
+      const restartLevelButton = dialogContent.querySelector("[data-restart-level]");
+      if (!description || !restartLevelButton) {
+        throw new Error("The timeout dialog is missing its level-specific content.");
+      }
+      const objective = level.treasureCount > 1
+        ? `${level.clueCount} clues and both treasures`
+        : `${level.clueCount} clues and the treasure`;
+      description.textContent =
+        `The ${level.timeLimitSeconds / 60}-minute ${level.name} time limit has run out. ` +
+        `Restart to collect ${objective}.`;
+      restartLevelButton.textContent = `Restart ${level.name}`;
+    }
+
     if (view === "levels") {
       updateLevelAvailability();
       dialogContent.querySelectorAll("[data-level]").forEach((button) => {
@@ -2099,7 +2123,7 @@
     const levelDescription = openWatersButton.querySelector(".level-copy small");
     if (levelDescription) {
       levelDescription.textContent = levelTwoUnlocked
-        ? "Two targets · dual compass · jungle"
+        ? "Two targets · four clues · six-minute hunt"
         : "Complete Level 1 to unlock";
     }
   }
